@@ -246,7 +246,7 @@
     function label() { btn.setAttribute('aria-label', isDark() ? 'Switch to day' : 'Switch to night'); }
     btn.addEventListener('click', function () {
       var next = isDark() ? 'light' : 'dark';
-      var apply = function () { root.setAttribute('data-theme', next); document.dispatchEvent(new Event('themechange')); };
+      var apply = function () { root.setAttribute('data-theme', next); document.dispatchEvent(new Event('themechange')); label(); };
       if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         document.startViewTransition(apply);
       } else {
@@ -274,7 +274,13 @@
     e.preventDefault();
     var form = e.target, fd = new FormData(form);
     var message = String(fd.get('message') || '').trim();
-    if (!fd.get('botcheck') && message) {
+    if (!message) {   // spaces only: nothing was sent, so don't say it was
+      form.reset();
+      form.elements.message.focus();
+      document.getElementById('noteStatus').textContent = 'Write a note first.';
+      return;
+    }
+    if (!fd.get('botcheck')) {
       fetch(SCRIPT_URL, {
         method: 'POST', mode: 'no-cors',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
