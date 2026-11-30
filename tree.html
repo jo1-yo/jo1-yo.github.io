@@ -2690,25 +2690,27 @@
                         path(); wc.clip();
                         wc.setTransform(1, 0, 0, 1, 0, 0);
                         const g = wc.createRadialGradient(ROOT[0], ROOT[1], 20, ROOT[0], ROOT[1], 400);
-                        g.addColorStop(0, '#1a63d6'); g.addColorStop(0.3, '#1f93f7');
-                        g.addColorStop(0.65, '#35b6ff'); g.addColorStop(1, '#1b6fe0');
+                        // 翅根是极淡的蓝, 往外沉成蓝宝石色
+                        g.addColorStop(0, '#f2faff'); g.addColorStop(0.28, '#cfeaff');
+                        g.addColorStop(0.58, '#62a6ee'); g.addColorStop(0.9, '#0f52ba'); g.addColorStop(1, '#0c429a');
                         wc.fillStyle = g; wc.fillRect(0, 0, 512, 512);
                         // 丝线: 从翅根放射的细纹, 一亮一暗
                         wc.lineWidth = 3; wc.lineCap = 'round';
                         const N = 46;
                         for (let k = 0; k <= N; k++) {
                             const a = a0 + (a1 - a0) * k / N;
-                            wc.strokeStyle = k % 2 ? 'rgba(150, 225, 255, 0.34)' : 'rgba(8, 44, 140, 0.34)';
+                            wc.strokeStyle = k % 2 ? 'rgba(255, 255, 255, 0.26)' : 'rgba(15, 82, 186, 0.16)';
                             wc.beginPath(); wc.moveTo(ROOT[0] + 30 * Math.cos(a), ROOT[1] + 30 * Math.sin(a));
                             wc.lineTo(ROOT[0] + 620 * Math.cos(a), ROOT[1] + 620 * Math.sin(a)); wc.stroke();
                         }
                         wc.restore();
-                        // 翅脉: 从翅根到翅缘、越往外越宽的黑楔, 把蓝切开, 蓝的外沿也因此成了锯齿
+                        // 翅脉: 只在靠翅缘的最后一小段 —— 短短的黑楔从黑边伸进蓝里, 把蓝的外沿切成锯齿;
+                        // 翅根到翅中是干净的一整片蓝, 没有黑线
                         wc.fillStyle = INK;
                         veins.forEach(v => {
                             const dx = v[0] - ROOT[0], dy = v[1] - ROOT[1], L = Math.hypot(dx, dy) || 1;
                             const nx = -dy / L * v[2], ny = dx / L * v[2];
-                            wc.beginPath(); wc.moveTo(ROOT[0], ROOT[1]);
+                            wc.beginPath(); wc.moveTo(ROOT[0] + dx * 0.56, ROOT[1] + dy * 0.56);
                             wc.lineTo(v[0] + nx, v[1] + ny); wc.lineTo(v[0] - nx, v[1] - ny);
                             wc.closePath(); wc.fill();
                         });
