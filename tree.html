@@ -2625,7 +2625,7 @@
                 }
 
                 case 'butterfly': {
-                    const darkMat = new THREE.MeshStandardMaterial({ color: 0x3a2428, roughness: 0.6 });
+                    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0e0e14, roughness: 0.75 });
 
                     // 身体（细长，竖直）
                     const bodyBu = new THREE.Mesh(
@@ -2637,7 +2637,7 @@
                     headBu.position.y = 0.285;
 
                     // 触角（带小球尖）
-                    const antennaMat = new THREE.MeshStandardMaterial({ color: 0x3a2428 });
+                    const antennaMat = new THREE.MeshStandardMaterial({ color: 0x0e0e14 });
                     const ant1 = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.005, 0.22, 6), antennaMat);
                     ant1.position.set(0.04, 0.42, 0); ant1.rotation.z = -0.45;
                     const tip1 = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), antennaMat);
@@ -2648,71 +2648,82 @@
                     // 翅膀：恢复以前的"圆形上翅 + 下翅 + 白斑"造型；
                     // 但连接方式用现在的 —— pivot 在身体轴 (x=0)，内缘紧贴身体，
                     // 绕身体轴对称扇动 (圆盘整体外移到 +X，使内缘落在身体上)。
-                    // 翅面是画出来的 (canvas 贴图), 跟场景一样柔和: 没有黑边, 没有硬线条。
-                    // 翅根近白 → 翅缘粉, 边缘只是略深一点的晕, 一圈很细的亮边, 极淡的翅脉。
-                    // 一张图画右翅, 左翅镜像; 翅面本身微微内凹, 所以受光有明暗, 不是一张纸片。
+                    // 翅面是画出来的 (canvas 贴图): 照着天堂凤蝶 (Ulysses) —— 黑底, 翅根一大片电光蓝,
+                    // 黑色翅脉把蓝切成一条条, 宽黑边, 后翅波浪边带一条尾突; 蓝里有放射状的细丝纹 (刺绣感)。
+                    // 一张图画右翅, 左翅镜像; 翅面本身微微内凹, 受光有明暗。
                     const wingCv = document.createElement('canvas');
                     wingCv.width = wingCv.height = 512;
                     const wc = wingCv.getContext('2d');
-                    const ROOT = [10, 268];
+                    const ROOT = [10, 268], INK = '#0b0b13';
                     const foreWing = () => {
                         wc.beginPath();
                         wc.moveTo(10, 262);
-                        wc.bezierCurveTo(70, 170, 230, 40, 420, 34);     // 前缘 → 翅尖
-                        wc.bezierCurveTo(478, 34, 500, 78, 484, 132);    // 翅尖
-                        wc.bezierCurveTo(468, 190, 430, 240, 360, 276);  // 外缘
+                        wc.bezierCurveTo(60, 180, 220, 50, 430, 22);     // 前缘 → 翅尖
+                        wc.bezierCurveTo(470, 18, 500, 40, 492, 84);     // 翅尖
+                        wc.bezierCurveTo(480, 150, 440, 230, 350, 280);  // 外缘
                         wc.bezierCurveTo(240, 292, 110, 282, 10, 276);   // 后缘 → 翅根
                         wc.closePath();
                     };
                     const hindWing = () => {
                         wc.beginPath();
                         wc.moveTo(10, 272);
-                        wc.bezierCurveTo(120, 284, 280, 276, 372, 300);
-                        wc.bezierCurveTo(424, 322, 420, 396, 366, 446);
-                        wc.bezierCurveTo(318, 492, 236, 486, 168, 430);
-                        wc.bezierCurveTo(96, 372, 40, 318, 10, 286);
+                        wc.bezierCurveTo(120, 280, 260, 268, 350, 292);
+                        wc.quadraticCurveTo(392, 300, 398, 336);         // 外缘: 三道波浪
+                        wc.quadraticCurveTo(430, 350, 414, 384);
+                        wc.quadraticCurveTo(440, 410, 410, 428);
+                        wc.bezierCurveTo(436, 452, 462, 470, 478, 484);  // 尾突
+                        wc.bezierCurveTo(498, 494, 496, 510, 480, 508);
+                        wc.bezierCurveTo(462, 506, 458, 494, 448, 484);
+                        wc.bezierCurveTo(428, 472, 404, 462, 382, 452);
+                        wc.quadraticCurveTo(350, 480, 318, 462);         // 下缘: 两道波浪
+                        wc.quadraticCurveTo(280, 486, 250, 456);
+                        wc.bezierCurveTo(170, 420, 70, 340, 10, 286);
                         wc.closePath();
                     };
-                    const paintWing = (path, stops, reach, edge, veins, spot) => {
+                    const paintWing = (path, inset, a0, a1, veins) => {
                         wc.save();
                         path(); wc.clip();
-                        const g = wc.createRadialGradient(ROOT[0], ROOT[1], 8, ROOT[0], ROOT[1], reach);
-                        stops.forEach(s => g.addColorStop(s[0], s[1]));
+                        wc.fillStyle = INK; wc.fillRect(0, 0, 512, 512);
+                        // 蓝区: 把翅形朝翅根缩小一圈 → 外面自然留出越往外越宽的黑边
+                        wc.save();
+                        wc.translate(ROOT[0], ROOT[1]); wc.scale(inset, inset); wc.translate(-ROOT[0], -ROOT[1]);
+                        path(); wc.clip();
+                        wc.setTransform(1, 0, 0, 1, 0, 0);
+                        const g = wc.createRadialGradient(ROOT[0], ROOT[1], 20, ROOT[0], ROOT[1], 400);
+                        g.addColorStop(0, '#1a63d6'); g.addColorStop(0.3, '#1f93f7');
+                        g.addColorStop(0.65, '#35b6ff'); g.addColorStop(1, '#1b6fe0');
                         wc.fillStyle = g; wc.fillRect(0, 0, 512, 512);
-                        // 翅缘: 一圈柔和的深粉晕 (靠 shadowBlur 晕开, 没有明确的线)
-                        path();
-                        wc.shadowColor = edge; wc.shadowBlur = 38;
-                        wc.strokeStyle = edge; wc.lineWidth = 14; wc.stroke();
-                        wc.shadowBlur = 0; wc.shadowColor = 'transparent';
-                        // 极淡的翅脉
-                        wc.strokeStyle = 'rgba(255, 255, 255, 0.30)'; wc.lineWidth = 2; wc.lineCap = 'round';
+                        // 丝线: 从翅根放射的细纹, 一亮一暗
+                        wc.lineWidth = 3; wc.lineCap = 'round';
+                        const N = 46;
+                        for (let k = 0; k <= N; k++) {
+                            const a = a0 + (a1 - a0) * k / N;
+                            wc.strokeStyle = k % 2 ? 'rgba(150, 225, 255, 0.34)' : 'rgba(8, 44, 140, 0.34)';
+                            wc.beginPath(); wc.moveTo(ROOT[0] + 30 * Math.cos(a), ROOT[1] + 30 * Math.sin(a));
+                            wc.lineTo(ROOT[0] + 620 * Math.cos(a), ROOT[1] + 620 * Math.sin(a)); wc.stroke();
+                        }
+                        wc.restore();
+                        // 翅脉: 从翅根到翅缘、越往外越宽的黑楔, 把蓝切开, 蓝的外沿也因此成了锯齿
+                        wc.fillStyle = INK;
                         veins.forEach(v => {
+                            const dx = v[0] - ROOT[0], dy = v[1] - ROOT[1], L = Math.hypot(dx, dy) || 1;
+                            const nx = -dy / L * v[2], ny = dx / L * v[2];
                             wc.beginPath(); wc.moveTo(ROOT[0], ROOT[1]);
-                            wc.quadraticCurveTo(v[0], v[1], v[2], v[3]); wc.stroke();
+                            wc.lineTo(v[0] + nx, v[1] + ny); wc.lineTo(v[0] - nx, v[1] - ny);
+                            wc.closePath(); wc.fill();
                         });
-                        // 一枚柔光斑
-                        const sg = wc.createRadialGradient(spot[0], spot[1], 0, spot[0], spot[1], spot[2]);
-                        sg.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-                        sg.addColorStop(0.45, 'rgba(255, 255, 255, 0.35)');
-                        sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-                        wc.fillStyle = sg; wc.fillRect(0, 0, 512, 512);
-                        // 很细的亮边
-                        path(); wc.strokeStyle = 'rgba(255, 250, 252, 0.75)'; wc.lineWidth = 5; wc.stroke();
                         wc.restore();
                     };
-                    paintWing(hindWing,
-                        [[0, '#ffd3e5'], [0.42, '#f56fad'], [1, '#d23a86']], 440, 'rgba(176, 30, 104, 0.6)',
-                        [[200, 290, 360, 316], [230, 330, 384, 384], [200, 370, 330, 446], [150, 380, 240, 458], [80, 350, 160, 416]],
-                        [296, 376, 44]);
-                    paintWing(foreWing,
-                        [[0, '#fff0f6'], [0.35, '#ffa9cf'], [0.75, '#f2609f'], [1, '#dc4189']], 490, 'rgba(184, 36, 110, 0.55)',
-                        [[150, 110, 290, 58], [210, 110, 390, 50], [260, 150, 458, 104], [270, 200, 440, 172], [250, 240, 396, 232], [200, 266, 320, 274]],
-                        [366, 128, 58]);
+                    paintWing(hindWing, 0.7, 0.03, 1.32,
+                        [[360, 298, 9], [402, 345, 10], [420, 398, 10], [392, 446, 10], [318, 464, 10], [250, 454, 9], [150, 400, 8]]);
+                    paintWing(foreWing, 0.74, -1.02, 0.04,
+                        [[300, 52, 8], [400, 26, 10], [484, 56, 11], [480, 140, 11], [440, 216, 10], [360, 274, 9]]);
                     const wingTex = new THREE.CanvasTexture(wingCv);
                     wingTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+                    // emissiveMap 用同一张图: 蓝的地方自己带一点光 (背光时也还是蓝), 黑的地方仍然是黑
                     const wingMaterial = new THREE.MeshStandardMaterial({
                         map: wingTex, side: THREE.DoubleSide, transparent: true, alphaTest: 0.02,
-                        roughness: 0.45, emissive: 0x7a1848, emissiveIntensity: 0.22
+                        roughness: 0.85, emissive: 0xffffff, emissiveMap: wingTex, emissiveIntensity: 0.3
                     });
                     // 微微内凹的翅面: 越靠翅尖越向前翘
                     const wingGeo = new THREE.PlaneGeometry(0.78, 0.78, 12, 12);
@@ -2739,7 +2750,10 @@
                     const wing1Bu = createWing(false); // 右翅
                     const wing2Bu = createWing(true);  // 左翅
 
-                    group.add(bodyBu, headBu, ant1, tip1, ant2, tip2, wing1Bu, wing2Bu);
+                    // 胸: 翅膀长出来的地方鼓一点
+                    const thoraxBu = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), darkMat);
+                    thoraxBu.scale.set(1, 2.1, 1); thoraxBu.position.y = 0.12;
+                    group.add(bodyBu, thoraxBu, headBu, ant1, tip1, ant2, tip2, wing1Bu, wing2Bu);
                     group.userData.wings = [wing1Bu, wing2Bu]; // [右, 左]，绕身体轴扇动
                     break;
                 }
@@ -6825,75 +6839,95 @@
                 if (animal.visible) {
                     const type = animal.userData.animalType;
                     if (type === 'butterfly') {
-                        // 蝴蝶的飞法: 绕着"家"四处游荡 (几条不同频率的正弦叠起来, 看不出循环),
-                        // 时快时慢; 身体顺着飞的方向、头略抬; 拐弯时侧倾; 每扇一下身体跟着一颠;
-                        // 偶尔张着翅膀滑一小段。
+                        // 蝴蝶的飞法按真的来算, 不是照着一条画好的曲线走:
+                        //  · 重力一直往下拉; 只有翅膀往下拍的那半拍才有升力 → 每拍一下身体往上一蹿, 抬翅时往下掉,
+                        //    这就是蝴蝶那种一颠一颠的飞法 (幅度是算出来的, 不是加上去的)
+                        //  · 飞低了就拍得更快更用力, 飞高了就松下来, 偶尔收住翅膀滑一小段、慢慢掉高度
+                        //  · 隔一小会儿随机换个方向 (急转), 转弯有角速度上限; 离家越远越倾向于往回拐
+                        //  · 头永远朝着前进方向, 爬升时仰、下坠时俯, 转弯时往弯里侧倾 (倾角由转弯快慢和速度决定)
                         const ud = animal.userData;
+                        const V3 = THREE.Vector3;
                         const F = ud.fly || (ud.fly = {
-                            clock: i * 7.3, phase: 0, last: 0, home: null, heading: 0, bank: 0,
-                            a: new THREE.Vector3(), b: new THREE.Vector3(), dir: new THREE.Vector3(),
-                            X: new THREE.Vector3(), Y: new THREE.Vector3(), Z: new THREE.Vector3(),
-                            m: new THREE.Matrix4(), q: new THREE.Quaternion(), roll: new THREE.Quaternion(),
-                            up: new THREE.Vector3(0, 1, 0)
+                            last: 0, phase: 0, flap: 0.45, vel: new V3(), home: null, started: false,
+                            heading: 1.2, wantHeading: 1.2, nextJink: 0, speed: 0, speedWant: 1.6,
+                            altWant: 0, glideUntil: 0, bank: 0,
+                            dir: new V3(), X: new V3(), Y: new V3(), Z: new V3(), up: new V3(0, 1, 0),
+                            m: new THREE.Matrix4(), q: new THREE.Quaternion(), roll: new THREE.Quaternion()
                         });
                         const now = performance.now() / 1000;
-                        const dt = Math.min(Math.max(now - (F.last || now), 0), 0.05);
+                        const dt = Math.min(Math.max(now - (F.last || now), 0), 0.034);
                         F.last = now;
-                        F.clock += dt * (0.5 + 0.28 * Math.sin(now * 0.37) + 0.12 * Math.sin(now * 1.31));   // 冲一段, 又慢下来
-                        const c = F.clock;
+                        const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+                        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+                        const dragging = animal === draggedAnimal;
+                        const pos = animal.position;
 
-                        // 扇翅: 从略低于水平一直扇到几乎在背上合拢; 滑翔时半张着微颤
-                        const glide = Math.sin(c * 1.1 + 2) > 0.93;
-                        F.phase += dt * (glide ? 5 : 30 + 8 * Math.sin(c * 2.3));
-                        const beat = Math.sin(F.phase);
-                        const flap = glide ? 0.3 + 0.06 * beat : 0.5 + 0.8 * beat;
-                        if (ud.wings) {
-                            ud.wings[0].rotation.y = flap;    // 右翅
-                            ud.wings[1].rotation.y = -flap;   // 左翅
+                        if (!F.home) {
+                            F.home = pos.clone();
+                            // 第一次起飞: 活动范围往树外、往镜头这边挪一点, 免得老钻到树冠后面
+                            if (!F.started) { F.started = true; F.home.x += 0.6; F.home.z += 1.6; }
+                            F.altWant = F.home.y; F.vel.set(0, 0, 0); F.speed = 0;
                         }
 
-                        if (animal === draggedAnimal) {
-                            F.home = null;                    // 被拖着时只扇翅; 放下后以新位置为家继续飞
-                        } else {
-                            const path = (t, out) => out.set(
-                                1.8 * Math.sin(t * 0.9 + 0.4) + 0.7 * Math.sin(t * 2.3 + 1.3),
-                                0.75 * Math.sin(t * 1.3) + 0.3 * Math.sin(t * 3.1 + 0.7),
-                                1.5 * Math.sin(t * 0.7 + 2.1) + 0.6 * Math.cos(t * 1.9));
-                            path(c, F.a);
-                            if (!F.home) {
-                                if (!F.started) {
-                                    // 第一次起飞: 以出生点为中心, 整体往树外、往镜头这边挪一点, 免得老钻到树冠后面看不见
-                                    F.started = true;
-                                    F.home = animal.position.clone(); F.home.x += 0.6; F.home.z += 1.6;
-                                } else {
-                                    F.home = animal.position.clone().sub(F.a);   // 拖动放下后: 从手放开的地方接着飞, 不跳
-                                }
-                            }
-                            animal.position.copy(F.home).add(F.a);
-                            animal.position.y -= (glide ? 0.01 : 0.05) * beat;   // 翅膀往下拍, 身体往上一颠
+                        // 每隔一小会儿拿一次主意: 往哪拐、飞多快、飞多高、要不要滑一下
+                        if (now > F.nextJink) {
+                            F.nextJink = now + 0.35 + Math.random() * 1.1;
+                            const hx = F.home.x - pos.x, hz = F.home.z - pos.z;
+                            const pull = clamp(Math.hypot(hx, hz) / 2.0, 0, 1);
+                            const rnd = F.heading + (Math.random() * 2 - 1) * 1.9;
+                            F.wantHeading = rnd + wrap(Math.atan2(hx, hz) - rnd) * pull * pull;
+                            F.speedWant = 1.0 + Math.random() * 1.5;
+                            F.altWant = clamp(F.home.y + (Math.random() * 2 - 1) * 0.9, 1.5, 40);
+                            if (Math.random() < 0.22) F.glideUntil = now + 0.25 + Math.random() * 0.45;
+                        }
 
-                            // 朝向: 头顺着飞行方向并抬起, 背朝上
-                            path(c + 0.03, F.b);
-                            F.dir.copy(F.b).sub(F.a);
-                            const len = F.dir.length() || 1;
-                            const climb = Math.max(-0.6, Math.min(0.6, F.dir.y / len));
-                            F.dir.y = 0;
-                            if (F.dir.lengthSq() > 1e-8) {
-                                F.dir.normalize();
-                                const pitch = 0.75 + 0.5 * climb;
-                                F.Y.copy(F.dir).multiplyScalar(Math.cos(pitch)).addScaledVector(F.up, Math.sin(pitch)).normalize();
-                                F.Z.copy(F.up).addScaledVector(F.Y, -F.up.dot(F.Y)).normalize().negate();   // 腹面朝下
-                                F.X.crossVectors(F.Y, F.Z);
-                                F.q.setFromRotationMatrix(F.m.makeBasis(F.X, F.Y, F.Z));
-                                // 拐弯时往弯里侧倾
-                                const h = Math.atan2(F.dir.x, F.dir.z);
-                                let dh = h - F.heading; F.heading = h;
-                                if (dh > Math.PI) dh -= 2 * Math.PI; else if (dh < -Math.PI) dh += 2 * Math.PI;
-                                const want = dt > 0 ? Math.max(-0.55, Math.min(0.55, (dh / dt) * 0.3)) : 0;
-                                F.bank += (want - F.bank) * Math.min(dt * 5, 1);
-                                F.q.multiply(F.roll.setFromAxisAngle(F.up, F.bank));
-                                animal.quaternion.slerp(F.q, 1 - Math.exp(-dt * 9));
-                            }
+                        // 飞出活动范围了就直接掉头回家 (不等下一次拿主意)
+                        if (Math.hypot(F.home.x - pos.x, F.home.z - pos.z) > 2.6)
+                            F.wantHeading = Math.atan2(F.home.x - pos.x, F.home.z - pos.z);
+                        // 水平: 转弯有上限, 速度慢慢跟上
+                        const turn = clamp(wrap(F.wantHeading - F.heading), -4.2 * dt, 4.2 * dt);
+                        F.heading = wrap(F.heading + turn);
+                        const turnRate = dt > 0 ? turn / dt : 0;
+                        F.speed += (F.speedWant - F.speed) * Math.min(dt * 2.5, 1);
+                        F.vel.x = Math.sin(F.heading) * F.speed;
+                        F.vel.z = Math.cos(F.heading) * F.speed;
+
+                        // 竖直: 重力 + 拍翅升力 (只在下拍那半拍) + 空气阻力
+                        const G = 14;
+                        const gliding = !dragging && now < F.glideUntil && pos.y > F.altWant - 0.5;
+                        let lift, flapWant;
+                        if (gliding) {
+                            lift = G * 0.8;                              // 张着翅膀滑: 托得住大半, 慢慢往下掉
+                            F.phase = Math.PI * 1.5;                     // 滑完从抬翅中段接着拍
+                            flapWant = 0.5;
+                        } else {
+                            const effort = clamp(1 + 0.9 * (F.altWant - pos.y) - 0.25 * F.vel.y, 0.35, 2.2);
+                            F.phase = (F.phase + dt * 2 * Math.PI * (4.2 + 1.3 * (effort - 1))) % (2 * Math.PI);
+                            lift = G * Math.PI * effort * Math.max(0, Math.sin(F.phase));   // 一整拍平均下来 = G × effort
+                            flapWant = 0.45 + 0.85 * Math.cos(F.phase);  // 相位 0 = 翅膀举到最高, π = 拍到最低
+                        }
+                        F.vel.y += (lift - G - 1.8 * F.vel.y) * dt;
+                        F.flap += (flapWant - F.flap) * Math.min(dt * 40, 1);
+                        if (ud.wings) {
+                            ud.wings[0].rotation.y = F.flap;    // 右翅
+                            ud.wings[1].rotation.y = -F.flap;   // 左翅
+                        }
+
+                        if (dragging) {
+                            F.home = null;                       // 被拖着时只扇翅; 放下后就在放下的地方安家
+                        } else {
+                            pos.addScaledVector(F.vel, dt);
+                            // 姿态
+                            F.dir.set(Math.sin(F.heading), 0, Math.cos(F.heading));
+                            const pitch = 0.6 + 0.35 * clamp(F.vel.y / 2, -1, 1) + (gliding ? 0 : 0.1 * Math.sin(F.phase));
+                            F.Y.copy(F.dir).multiplyScalar(Math.cos(pitch)).addScaledVector(F.up, Math.sin(pitch)).normalize();
+                            F.Z.copy(F.up).addScaledVector(F.Y, -F.up.dot(F.Y)).normalize().negate();   // 腹面朝下
+                            F.X.crossVectors(F.Y, F.Z);
+                            F.q.setFromRotationMatrix(F.m.makeBasis(F.X, F.Y, F.Z));
+                            const bankWant = clamp(Math.atan(turnRate * F.speed / G) * 2.2, -0.75, 0.75);
+                            F.bank += (bankWant - F.bank) * Math.min(dt * 6, 1);
+                            F.q.multiply(F.roll.setFromAxisAngle(F.up, -F.bank));
+                            animal.quaternion.slerp(F.q, 1 - Math.exp(-dt * 12));
                         }
                     } else if (type === 'bird') {
                         animal.position.y += Math.sin(windTime * 2 + i) * 0.01;
