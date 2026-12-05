@@ -5262,7 +5262,36 @@
             if (stagger) setTimeout(() => cards.forEach(c => { c.style.transitionDelay = ''; }), 1400);
         }
 
-        function renderCreed() {
+        let creedSwapSeq = 0;
+        // 信条那一面的内容 (首次渲染和切语言共用)
+        function fillCreedFront(card, front, it, d, rank) {
+            front.innerHTML = `<div class="cr-i"><span class="cr-serif">${rank}</span>${CREED_SPADE}</div><div class="cr-t"></div>`;
+            front.querySelector('.cr-t').textContent = it.t;
+            const body = document.createElement('div');
+            body.className = 'cr-body';
+            it.b.forEach(txt => {
+                const p = document.createElement('p');
+                if (txt[0] === '!') { p.className = 'cr-strong'; txt = txt.slice(1); }
+                appendRich(p, txt);
+                body.appendChild(p);
+            });
+            front.appendChild(body);
+            if (it.q) {
+                const wrap = document.createElement('div');
+                wrap.className = 'cr-refwrap';
+                wrap.innerHTML = `<button type="button" class="cr-ref-btn" aria-expanded="${card.classList.contains('ref-open')}" tabindex="-1"><span></span><span class="cr-ref-plus" aria-hidden="true">+</span></button>` +
+                    '<div class="cr-ref"><div><div class="cr-q"></div><div class="cr-s"></div></div></div>';
+                wrap.querySelector('.cr-ref-btn span').textContent = d.ref;
+                wrap.querySelector('.cr-q').textContent = it.q;
+                const src = wrap.querySelector('.cr-s');
+                src.textContent = d.dash;
+                if (it.u) { const a = extLink(it.u); a.textContent = it.s; src.appendChild(a); }
+                else src.appendChild(document.createTextNode(it.s));
+                front.appendChild(wrap);
+            }
+        }
+
+        function renderCreed(rebuild) {
             const d = CREED[creedLang];
             const root = document.getElementById('creed');
             root.setAttribute('lang', creedLang === 'zh' ? 'zh' : 'en');
@@ -5270,8 +5299,28 @@
             root.querySelectorAll('.cr-lang button').forEach(b =>
                 b.setAttribute('aria-pressed', String(b.dataset.lang === creedLang)));
             const ring = document.getElementById('crList');
-            ring.innerHTML = '';
             const n = d.items.length;
+            // 切语言: 牌已经在桌上 → 不重建 DOM (重建会让翻开的那张先白一下), 原地换文字; 翻开的那张交叉淡入
+            const old = creedCards();
+            if (!rebuild && old.length === n) {
+                const seq = ++creedSwapSeq;
+                old.forEach((card, i) => {
+                    const it = d.items[i], rank = CREED_RANKS[i % CREED_RANKS.length];
+                    card.setAttribute('aria-label', rank + '♠ ' + it.t);
+                    const front = card.querySelector('.cr-front');
+                    if (!card.classList.contains('on') || !front.animate) { fillCreedFront(card, front, it, d, rank); return; }
+                    Promise.all([...front.children].map(el =>
+                        el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 150, easing: 'ease', fill: 'forwards' }).finished.catch(() => {})
+                    )).then(() => {
+                        if (seq !== creedSwapSeq) return;   // 连点: 只有最后一次换字
+                        fillCreedFront(card, front, it, d, rank);
+                        [...front.children].forEach(el => el.animate([{ opacity: 0 }, {}], { duration: 260, easing: 'ease' }));
+                    });
+                });
+                document.getElementById('crHint').textContent = CREED_UI[creedLang][creedMode];
+                return;
+            }
+            ring.innerHTML = '';
             if (creedRand.length !== n) rollCreedRand(n);
             d.items.forEach((it, i) => {
                 const rank = CREED_RANKS[i % CREED_RANKS.length];
@@ -5295,30 +5344,7 @@
                 // 翻过来: 信条
                 const front = document.createElement('div');
                 front.className = 'cr-face cr-front';
-                front.innerHTML = `<div class="cr-i"><span class="cr-serif">${rank}</span>${CREED_SPADE}</div><div class="cr-t"></div>`;
-                front.querySelector('.cr-t').textContent = it.t;
-                const body = document.createElement('div');
-                body.className = 'cr-body';
-                it.b.forEach(txt => {
-                    const p = document.createElement('p');
-                    if (txt[0] === '!') { p.className = 'cr-strong'; txt = txt.slice(1); }
-                    appendRich(p, txt);
-                    body.appendChild(p);
-                });
-                front.appendChild(body);
-                if (it.q) {
-                    const wrap = document.createElement('div');
-                    wrap.className = 'cr-refwrap';
-                    wrap.innerHTML = '<button type="button" class="cr-ref-btn" aria-expanded="false" tabindex="-1"><span></span><span class="cr-ref-plus" aria-hidden="true">+</span></button>' +
-                        '<div class="cr-ref"><div><div class="cr-q"></div><div class="cr-s"></div></div></div>';
-                    wrap.querySelector('.cr-ref-btn span').textContent = d.ref;
-                    wrap.querySelector('.cr-q').textContent = it.q;
-                    const src = wrap.querySelector('.cr-s');
-                    src.textContent = d.dash;
-                    if (it.u) { const a = extLink(it.u); a.textContent = it.s; src.appendChild(a); }
-                    else src.appendChild(document.createTextNode(it.s));
-                    front.appendChild(wrap);
-                }
+                fillCreedFront(card, front, it, d, rank);
                 card.appendChild(face);
                 card.appendChild(front);
                 ring.appendChild(card);
@@ -5430,7 +5456,7 @@
             }
             creedMode = 'pile'; creedFocus = -1; creedAngle = 0; creedRand = [];
             root.classList.add('open');
-            renderCreed();
+            renderCreed(true);
         }
 
         function closeCreed() {
