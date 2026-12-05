@@ -5262,7 +5262,6 @@
             if (stagger) setTimeout(() => cards.forEach(c => { c.style.transitionDelay = ''; }), 1400);
         }
 
-        let creedSwapSeq = 0;
         // 信条那一面的内容 (首次渲染和切语言共用)
         function fillCreedFront(card, front, it, d, rank) {
             front.innerHTML = `<div class="cr-i"><span class="cr-serif">${rank}</span>${CREED_SPADE}</div><div class="cr-t"></div>`;
@@ -5300,22 +5299,13 @@
                 b.setAttribute('aria-pressed', String(b.dataset.lang === creedLang)));
             const ring = document.getElementById('crList');
             const n = d.items.length;
-            // 切语言: 牌已经在桌上 → 不重建 DOM (重建会让翻开的那张先白一下), 原地换文字; 翻开的那张交叉淡入
+            // 切语言: 牌已经在桌上 → 不重建 DOM (重建会让翻开的那张先白一下), 原地换文字, 瞬间完成
             const old = creedCards();
             if (!rebuild && old.length === n) {
-                const seq = ++creedSwapSeq;
                 old.forEach((card, i) => {
                     const it = d.items[i], rank = CREED_RANKS[i % CREED_RANKS.length];
                     card.setAttribute('aria-label', rank + '♠ ' + it.t);
-                    const front = card.querySelector('.cr-front');
-                    if (!card.classList.contains('on') || !front.animate) { fillCreedFront(card, front, it, d, rank); return; }
-                    Promise.all([...front.children].map(el =>
-                        el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 150, easing: 'ease', fill: 'forwards' }).finished.catch(() => {})
-                    )).then(() => {
-                        if (seq !== creedSwapSeq) return;   // 连点: 只有最后一次换字
-                        fillCreedFront(card, front, it, d, rank);
-                        [...front.children].forEach(el => el.animate([{ opacity: 0 }, {}], { duration: 260, easing: 'ease' }));
-                    });
+                    fillCreedFront(card, card.querySelector('.cr-front'), it, d, rank);
                 });
                 document.getElementById('crHint').textContent = CREED_UI[creedLang][creedMode];
                 return;
