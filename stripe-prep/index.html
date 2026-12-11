@@ -55,6 +55,7 @@ a{color:var(--blue)}
 <main id="main"></main>
 <script src="content.js"></script>
 <script src="theory.js"></script>
+<script src="leetcode.js"></script>
 <script>
 const $ = (s, el = document) => el.querySelector(s);
 const el = (tag, attrs = {}, html) => { const e = document.createElement(tag); Object.assign(e, attrs); if (html != null) e.innerHTML = html; return e; };
@@ -306,10 +307,20 @@ const pages = {
       });
     });
   },
+  leetcode(m) {
+    m.innerHTML = `<h1>LeetCode 精选</h1><p class="sub">19 道，按套路分 6 组。Stripe 不是以刷题为主的面试，所以只选和它风格接近的：哈希表、滑动窗口、栈、区间、设计类。题号和名字对应 LeetCode，题面是我改写的，原题见 <a href="https://leetcode.com/problemset/" target="_blank" rel="noopener">LeetCode</a>。做完前面 9 章再来。</p>`;
+    const all = [];
+    LC_GROUPS.forEach(g => {
+      m.append(el('h2', {}, g.title), el('p', { className: 'sub' }, g.why),
+        el('div', { className: 'card' }, `<h3>方法论：${esc(g.method.name)}</h3><ol>${g.method.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><pre>${esc(g.method.template)}</pre>`));
+      g.problems.forEach(p => { all.push(p); m.append(problemCard(p)); });
+    });
+    m.append(exportButton('LeetCode 精选', all));
+  },
   cheat(m) {
     m.innerHTML = `<h1>Cheatsheet</h1><p class="sub">只有面试方明确允许才能用。不允许的话，把它当考前最后一遍复习。</p>`;
     const b = el('button', { className: 'primary' }, '打印 / 存 PDF'); b.onclick = () => print(); m.append(b);
-    CHAPTERS.forEach(c => m.append(el('div', { className: 'card' }, `<h3>${c.method.name}</h3><ol>${c.method.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol><pre>${esc(c.method.template)}</pre>`)));
+    [...CHAPTERS, ...LC_GROUPS].forEach(c => m.append(el('div', { className: 'card' }, `<h3>${c.method.name}</h3><ol>${c.method.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol><pre>${esc(c.method.template)}</pre>`)));
   },
   extra(m) {
     m.innerHTML = `<h1>延伸题</h1><p class="sub">超纲追问。没有标准答案，先自己说 2 分钟，再看思路。</p>`;
@@ -317,12 +328,12 @@ const pages = {
   },
 };
 
-const ROUTES = [['home', '开始'], ...CHAPTERS.map((c, i) => [c.id, `${i + 1}. ${c.title}`]), null, ...MOCKS.map(k => [k.id, k.title.split('：')[0]]), null, ['theory', '八股速查'], ['cheat', 'Cheatsheet'], ['extra', '延伸题']];
+const ROUTES = [['home', '开始'], ...CHAPTERS.map((c, i) => [c.id, `${i + 1}. ${c.title}`]), null, ...MOCKS.map(k => [k.id, k.title.split('：')[0]]), null, ['leetcode', 'LeetCode 精选'], ['theory', '八股速查'], ['cheat', 'Cheatsheet'], ['extra', '延伸题']];
 const current = () => location.hash.slice(1) || 'home';
 function drawNav() {
   $('#nav').innerHTML = '<b>Python → Stripe</b>' + ROUTES.map(r => {
     if (!r) return '<hr>';
-    const set = CHAPTERS.find(c => c.id === r[0])?.problems || MOCKS.find(k => k.id === r[0])?.parts;
+    const set = CHAPTERS.find(c => c.id === r[0])?.problems || MOCKS.find(k => k.id === r[0])?.parts || (r[0] === 'leetcode' ? LC_GROUPS.flatMap(g => g.problems) : null);
     return `<a href="#${r[0]}" class="${current() === r[0] ? 'on' : ''}">${r[1]}${set ? `<span>${set.filter(p => S.passed[p.id]).length}/${set.length}</span>` : ''}</a>`;
   }).join('');
 }
