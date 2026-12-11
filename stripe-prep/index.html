@@ -54,6 +54,7 @@ a{color:var(--blue)}
 <nav id="nav"></nav>
 <main id="main"></main>
 <script src="content.js"></script>
+<script src="theory.js"></script>
 <script>
 const $ = (s, el = document) => el.querySelector(s);
 const el = (tag, attrs = {}, html) => { const e = document.createElement(tag); Object.assign(e, attrs); if (html != null) e.innerHTML = html; return e; };
@@ -277,6 +278,34 @@ const pages = {
     end.onclick = () => { clearInterval(timer); m.querySelectorAll('.help').forEach(h => h.hidden = false); };
     m.append(exportButton(k.title, k.parts));
   },
+  theory(m) {
+    m.innerHTML = `<h1>八股速查</h1><p class="sub">Python 概念题。先自己说一遍，再点开看。题目清单参考 <a href="https://www.xiaolincoding.com/interview/python.html" target="_blank" rel="noopener">小林coding 的 Python 面试题</a>，解释和代码是重新写的。Stripe 偏实际写代码，所以必会的先看，加分的最后看。</p>`;
+    const bar = el('div', { className: 'row' }), list = el('div');
+    let filter = '全部';
+    ['全部', '必会', '了解', '加分'].forEach(f => {
+      const b = el('button', { className: f === filter ? 'primary' : '' }, f);
+      b.onclick = () => { filter = f; bar.querySelectorAll('button').forEach(x => x.className = x.textContent === f ? 'primary' : ''); list.querySelectorAll('details.q').forEach(d => d.hidden = f !== '全部' && d.dataset.lv !== f); };
+      bar.append(b);
+    });
+    const rnd = el('button', {}, '随机抽一题');
+    rnd.onclick = () => { const all = [...list.querySelectorAll('details.q')].filter(d => !d.hidden); all.forEach(d => d.open = false); const d = all[Math.floor(Math.random() * all.length)]; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    bar.append(rnd); m.append(bar, list);
+    THEORY.forEach(g => {
+      list.append(el('h2', {}, g.title));
+      g.items.forEach(it => {
+        const d = el('details', { className: 'card q' }); d.dataset.lv = it.level;
+        d.append(el('summary', {}, `<span class="tag">${it.level}</span>${esc(it.q)}`));
+        d.append(el('p', {}, it.a));
+        if (it.code) {
+          const ta = el('textarea', { spellcheck: false, value: it.code, rows: it.code.split('\n').length + 1 });
+          const out = el('div', { className: 'out' }), run = el('button', { className: 'primary' }, '运行看看');
+          run.onclick = async () => { run.disabled = true; out.textContent = '运行中…'; const r = await runPython(ta.value, ''); run.disabled = false; out.innerHTML = `<pre>${esc((r.stdout || '') + (r.error ? '\n' + r.error : '') || '（没有输出）')}</pre>`; };
+          const row = el('div', { className: 'row' }); row.append(run); d.append(ta, row, out);
+        }
+        list.append(d);
+      });
+    });
+  },
   cheat(m) {
     m.innerHTML = `<h1>Cheatsheet</h1><p class="sub">只有面试方明确允许才能用。不允许的话，把它当考前最后一遍复习。</p>`;
     const b = el('button', { className: 'primary' }, '打印 / 存 PDF'); b.onclick = () => print(); m.append(b);
@@ -288,7 +317,7 @@ const pages = {
   },
 };
 
-const ROUTES = [['home', '开始'], ...CHAPTERS.map((c, i) => [c.id, `${i + 1}. ${c.title}`]), null, ...MOCKS.map(k => [k.id, k.title.split('：')[0]]), null, ['cheat', 'Cheatsheet'], ['extra', '延伸题']];
+const ROUTES = [['home', '开始'], ...CHAPTERS.map((c, i) => [c.id, `${i + 1}. ${c.title}`]), null, ...MOCKS.map(k => [k.id, k.title.split('：')[0]]), null, ['theory', '八股速查'], ['cheat', 'Cheatsheet'], ['extra', '延伸题']];
 const current = () => location.hash.slice(1) || 'home';
 function drawNav() {
   $('#nav').innerHTML = '<b>Python → Stripe</b>' + ROUTES.map(r => {
