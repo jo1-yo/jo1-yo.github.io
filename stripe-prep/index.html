@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Python → Stripe 面试</title>
+<style>
+:root{--bg:#f5f5f7;--card:#fff;--ink:#1d1d1f;--sub:#6e6e73;--line:#e3e3e8;--blue:#0071e3;--green:#1a7f37;--red:#c9302c;--code:#f2f2f5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif}
+nav{position:fixed;inset:0 auto 0 0;width:230px;padding:22px 14px;overflow:auto;background:rgba(255,255,255,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-right:1px solid var(--line)}
+nav b{display:block;padding:0 10px 12px}
+nav a{display:flex;justify-content:space-between;padding:6px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px}
+nav a.on{background:var(--ink);color:#fff}
+nav a span{opacity:.55;font-size:12px}
+nav hr{border:0;border-top:1px solid var(--line);margin:10px}
+main{margin-left:230px;padding:40px 24px 120px;max-width:1070px}
+h1{font-size:34px;letter-spacing:-.02em;margin:0 0 6px}
+h2{font-size:22px;margin:44px 0 12px}
+h3{font-size:17px;margin:0 0 8px}
+.sub{color:var(--sub)}
+.card{background:var(--card);border-radius:16px;padding:22px 24px;margin:14px 0;border:1px solid var(--line)}
+pre,code,textarea{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px}
+code{background:var(--code);padding:1px 5px;border-radius:5px}
+pre{background:var(--code);padding:12px 14px;border-radius:10px;overflow:auto;line-height:1.55}
+textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fbfbfd;line-height:1.55;resize:vertical;tab-size:4}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;border-radius:980px;padding:5px 15px;cursor:pointer;color:var(--ink)}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.tag{font-size:12px;color:var(--sub);border:1px solid var(--line);border-radius:980px;padding:1px 9px;margin-right:8px;font-weight:400}
+.out{margin-top:10px;white-space:pre-wrap}
+.ok{color:var(--green)}.no{color:var(--red)}
+details{margin-top:10px}summary{cursor:pointer;color:var(--blue);font-size:14px}
+.opt{display:block;width:100%;text-align:left;border-radius:10px;margin:6px 0;padding:8px 14px}
+.opt.ok{border-color:var(--green);background:#effaf1}.opt.no{border-color:var(--red);background:#fdf0ef}
+.viz{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.viz .l{padding:2px 8px;border-radius:6px;white-space:pre;transition:background .25s}
+.viz .l.on{background:#ffe58a}
+.box{display:inline-block;border:1.5px solid var(--ink);border-radius:10px;padding:4px 12px;margin:0 8px 8px 0;transition:all .3s}
+.box small{display:block;color:var(--sub);font-size:11px}
+.box.changed{background:#e8f2ff;border-color:var(--blue);transform:scale(1.06)}
+.timeline{position:relative;height:56px;border-bottom:2px solid var(--line);margin:10px 0}
+.win{position:absolute;top:0;bottom:0;background:rgba(0,113,227,.1);border-radius:6px;transition:all .3s}
+.dot{position:absolute;bottom:6px;width:12px;height:12px;border-radius:50%;margin-left:-6px;transition:all .3s}
+table{border-collapse:collapse;width:100%}td{border-top:1px solid var(--line);padding:9px 6px;vertical-align:top}
+a{color:var(--blue)}
+@media(max-width:760px){nav{position:static;width:auto;display:flex;overflow-x:auto;padding:8px;gap:4px;border-right:0}nav a{white-space:nowrap;gap:6px}nav b,nav hr{display:none}main{margin:0;padding:20px 14px 80px}.viz{grid-template-columns:1fr}h1{font-size:27px}}
+@media print{nav,button{display:none}main{margin:0;padding:0}.card{break-inside:avoid;padding:8px 12px;margin:6px 0}body{background:#fff;font-size:12px}pre{font-size:10px}}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main id="main"></main>
+<script src="content.js"></script>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const el = (tag, attrs = {}, html) => { const e = document.createElement(tag); Object.assign(e, attrs); if (html != null) e.innerHTML = html; return e; };
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const KEY = 'stripe-py-v1';
+let S = { code: {}, passed: {}, quiz: {}, result: {} };
+try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+let timer = null;
+
+/* ── 在浏览器里跑 Python（放在 worker 里，死循环不会卡死页面） ── */
+const WORKER = `
+importScripts("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js");
+const boot = loadPyodide();
+const RUNNER = ${JSON.stringify(`
+import io, json, traceback, contextlib
+def _run(user, tests):
+    results, buf, err = [], io.StringIO(), None
+    def check(name, got, want):
+        results.append({"name": name, "ok": got == want, "got": repr(got), "want": repr(want)})
+    ns = {"check": check}
+    with contextlib.redirect_stdout(buf):
+        try:
+            exec(user, ns)
+            exec(tests, ns)
+        except Exception:
+            err = traceback.format_exc(limit=-2)
+    return json.dumps({"results": results, "stdout": buf.getvalue()[-3000:], "error": err})
+`)};
+onmessage = async e => {
+  try {
+    const py = await boot;
+    postMessage({ ready: true });
+    py.runPython(RUNNER);
+    const run = py.globals.get("_run");
+    postMessage({ done: run(e.data.code, e.data.tests) });
+  } catch (x) { postMessage({ fail: String(x) }); }
+};`;
+let worker = null, queue = Promise.resolve();
+function runPython(code, tests) {
+  const job = () => new Promise(resolve => {
+    if (!worker) worker = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })));
+    const stop = msg => { clearTimeout(t); worker.terminate(); worker = null; resolve({ results: [], stdout: '', error: msg }); };
+    let t = setTimeout(() => stop('Python 加载超时。第一次运行需要联网。'), 60000);
+    worker.onmessage = e => {
+      if (e.data.ready) { clearTimeout(t); t = setTimeout(() => stop('运行超过 8 秒，大概率是死循环。检查 while 的条件。'), 8000); }
+      else if (e.data.done) { clearTimeout(t); resolve(JSON.parse(e.data.done)); }
+      else stop('Python 加载失败：' + e.data.fail);
+    };
+    worker.onerror = () => stop('Python 加载失败，检查网络后重试。');
+    worker.postMessage({ code, tests });
+  });
+  return (queue = queue.then(job));
+}
+
+/* ── 组件 ── */
+function problemCard(p, { locked = false } = {}) {
+  const c = el('div', { className: 'card' });
+  c.innerHTML = `<h3><span class="tag">${p.level}</span>${p.title} <span class="ok mark">${S.passed[p.id] ? '✓' : ''}</span></h3>${p.task}`;
+  const ta = el('textarea', { spellcheck: false, value: S.code[p.id] ?? p.starter });
+  ta.rows = Math.max(6, ta.value.split('\n').length + 2);
+  ta.setAttribute('aria-label', p.title + ' 代码');
+  ta.oninput = () => { S.code[p.id] = ta.value; save(); };
+  ta.onkeydown = e => {
+    const at = ta.selectionStart;
+    if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); ta.setRangeText('    ', at, ta.selectionEnd, 'end'); ta.oninput(); }
+    if (e.key === 'Enter' && !e.isComposing) {
+      const line = ta.value.slice(0, at).split('\n').pop();
+      e.preventDefault();
+      ta.setRangeText('\n' + line.match(/^ */)[0] + (line.trimEnd().endsWith(':') ? '    ' : ''), at, ta.selectionEnd, 'end'); ta.oninput();
+    }
+  };
+  const out = el('div', { className: 'out' });
+  const run = el('button', { className: 'primary' }, '运行测试');
+  run.onclick = async () => {
+    run.disabled = true; out.innerHTML = '<span class="sub">运行中…（第一次要加载 Python，等十几秒）</span>';
+    const r = await runPython(ta.value, p.tests);
+    run.disabled = false;
+    const pass = !r.error && r.results.length && r.results.every(x => x.ok);
+    S.passed[p.id] = !!pass;
+    S.result[p.id] = r.error ? '报错：' + r.error : `${r.results.filter(x => x.ok).length}/${r.results.length} 个测试通过`;
+    save(); $('.mark', c).textContent = pass ? '✓' : ''; drawNav();
+    out.innerHTML = r.results.map(x => `<div class="${x.ok ? 'ok' : 'no'}">${x.ok ? '✓' : '✗'} ${esc(x.name)}${x.ok ? '' : `：应该是 ${esc(x.want)}，你给的是 ${esc(x.got)}`}</div>`).join('')
+      + (r.stdout ? `<pre>${esc(r.stdout)}</pre>` : '') + (r.error ? `<pre class="no">${esc(r.error)}</pre>` : '');
+  };
+  const reset = el('button', {}, '重置');
+  reset.onclick = () => { if (confirm('清掉你写的代码？')) { delete S.code[p.id]; save(); ta.value = p.starter; out.innerHTML = ''; } };
+  const row = el('div', { className: 'row' }); row.append(run, reset);
+  c.append(ta, row, out);
+  const help = el('div', { hidden: locked, className: 'help' });
+  p.hints.forEach((h, i) => help.append(el('details', {}, `<summary>提示 ${i + 1}：${['方向', '工具', '骨架'][i]}</summary><pre style="white-space:pre-wrap">${esc(h)}</pre>`)));
+  help.append(el('details', {}, `<summary>参考解答</summary><pre>${esc(p.solution)}</pre>${p.walk ? `<p>${esc(p.walk)}</p>` : ''}`));
+  if (p.variants.length) help.append(el('details', {}, `<summary>变种题</summary><ol>${p.variants.map(([q, tip]) => `<li>${esc(q)}<br><span class="sub">改哪里：${esc(tip)}</span></li>`).join('')}</ol>`));
+  c.append(help);
+  return c;
+}
+
+function stepper(a) {
+  const c = el('div', { className: 'card' });
+  c.innerHTML = `<h3>${a.title}</h3><div class="viz"><div><pre>${a.code.map(l => `<div class="l">${esc(l) || ' '}</div>`).join('')}</pre></div><div class="vars"></div></div><p class="note" aria-live="polite"></p>`;
+  let i = 0, playing = null;
+  const prev = el('button', {}, '上一步'), next = el('button', { className: 'primary' }, '下一步'), play = el('button', {}, '播放'), n = el('span', { className: 'sub' });
+  const draw = () => {
+    const [line, vars, note] = a.steps[i], before = i ? a.steps[i - 1][1] : {};
+    c.querySelectorAll('.l').forEach((l, k) => l.classList.toggle('on', k === line));
+    $('.vars', c).innerHTML = Object.entries(vars).map(([k, v]) => `<div class="box ${before[k] !== v ? 'changed' : ''}"><small>${esc(k)}</small><code>${esc(v)}</code></div>`).join('');
+    $('.note', c).textContent = note; n.textContent = `${i + 1} / ${a.steps.length}`;
+    prev.disabled = i === 0; next.disabled = i === a.steps.length - 1;
+  };
+  const halt = () => { clearInterval(playing); playing = null; play.textContent = '播放'; };
+  prev.onclick = () => { halt(); i--; draw(); };
+  next.onclick = () => { halt(); i++; draw(); };
+  play.onclick = () => {
+    if (playing) return halt();
+    if (i === a.steps.length - 1) i = 0;
+    draw(); play.textContent = '暂停';
+    playing = setInterval(() => { if (!c.isConnected || i === a.steps.length - 1) return halt(); i++; draw(); }, 1300);
+  };
+  const row = el('div', { className: 'row' }); row.append(prev, next, play, n); c.append(row); draw();
+  return c;
+}
+
+function limiterToy() {
+  const c = el('div', { className: 'card' }, '<h3>自己试：每 10 秒最多 3 次</h3><div class="timeline"></div><p class="note" aria-live="polite">蓝色区域是最近 10 秒。点“发请求”。</p>');
+  let now = 0, q = [], log = [];
+  const draw = () => {
+    const start = Math.max(0, now - 24), x = t => ((t - start) / 28) * 100;
+    $('.timeline', c).innerHTML = `<div class="win" style="left:${x(Math.max(start, now - 10))}%;width:${x(now) - x(Math.max(start, now - 10))}%"></div>`
+      + log.filter(d => d.t >= start).map((d, k) => `<div class="dot" style="left:${x(d.t)}%;background:${d.ok ? 'var(--green)' : 'var(--red)'};bottom:${6 + (k % 3) * 14}px"></div>`).join('');
+  };
+  const say = s => $('.note', c).textContent = `第 ${now} 秒。${s} 队列：[${q.join(', ')}]`;
+  const clean = () => { q = q.filter(t => now - t < 10); };
+  const send = el('button', { className: 'primary' }, '发请求'), wait = el('button', {}, '过 3 秒');
+  send.onclick = () => { clean(); const ok = q.length < 3; if (ok) q.push(now); log.push({ t: now, ok }); say(ok ? '放行。' : '拒绝，名额满了。'); draw(); };
+  wait.onclick = () => { now += 3; clean(); say('过期的记录已扔掉。'); draw(); };
+  const row = el('div', { className: 'row' }); row.append(send, wait); c.append(row); draw();
+  return c;
+}
+
+function exportButton(title, problems) {
+  const wrap = el('div', { className: 'card' }, '<h3>让 ChatGPT 打分</h3><p class="sub">复制你写的代码和评分标准，粘贴给 ChatGPT 或 Claude。</p>');
+  const b = el('button', { className: 'primary' }, '复制我的解答'), box = el('textarea', { rows: 8, hidden: true, readOnly: true });
+  b.onclick = async () => {
+    const text = `你是 Stripe 面试官。我是 Python 初学者。请给下面每道题打分（100 分：正确性 40、边界情况 20、可读性 25、能否讲清楚 15），指出最该改的一处，给出改后的代码，再针对我的弱点出一道小题。\n\n# ${title}\n\n` +
+      problems.map(p => `## ${p.title}\n题目：${p.task.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<')}\n测试结果：${S.result[p.id] || '没运行'}\n我的代码：\n\`\`\`python\n${S.code[p.id] ?? '（没写）'}\n\`\`\``).join('\n\n');
+    box.value = text; box.hidden = false;
+    try { await navigator.clipboard.writeText(text); b.textContent = '已复制'; } catch (e) { box.select(); b.textContent = '请手动复制下面的内容'; }
+  };
+  wrap.append(b, box);
+  return wrap;
+}
+
+function quiz(ch, onPass) {
+  const c = el('div', { className: 'card' });
+  const right = new Set();
+  ch.concepts.forEach((q, i) => {
+    const d = el('div', {}, `<p><b>${i + 1}. ${esc(q.q)}</b></p>`), why = el('p', { className: 'sub' });
+    why.setAttribute('aria-live', 'polite');
+    q.options.forEach((o, k) => {
+      const b = el('button', { className: 'opt' }); b.textContent = o;
+      b.onclick = () => {
+        d.querySelectorAll('.opt').forEach(x => x.classList.remove('ok', 'no'));
+        b.classList.add(k === q.a ? 'ok' : 'no');
+        if (k === q.a) { right.add(i); why.textContent = '对。' + q.why; }
+        else {
+          right.delete(i); why.textContent = '不对。回去看：';
+          const back = el('button', {}, ch.sections[q.ref][0]);
+          back.onclick = () => $('#sec' + q.ref).scrollIntoView({ behavior: 'smooth' });
+          why.append(back);
+        }
+        if (right.size === ch.concepts.length) { S.quiz[ch.id] = true; save(); onPass(); drawNav(); }
+      };
+      d.append(b);
+    });
+    d.append(why); c.append(d);
+  });
+  return c;
+}
+
+/* ── 页面 ── */
+const pages = {
+  home(m) {
+    m.innerHTML = `<h1>从零到 Stripe 面试</h1><p class="sub">9 章，每章：看讲解和动画 → 过概念题 → 做 3 道题。最后 3 套模拟考。</p>
+    <h2>两种走法</h2><div class="card"><p><b>慢慢学</b>：一天一到两章，按左边顺序。<br><b>半天速通</b>：照下表，每章 25 分钟，只记那一句话，只做中档题。</p>
+    <table>${CHAPTERS.map((c, i) => `<tr><td><a href="#${c.id}">${i + 1}. ${c.title}</a></td><td>${esc(c.sprint)}</td><td class="sub">${c.problems[1].title}</td></tr>`).join('')}</table></div>
+    <h2>面试时按这个顺序说话</h2><div class="card"><ol><li>用自己的话复述题目</li><li>问边界：空输入？重复？格式错误？</li><li>说思路，再动手</li><li>写完用例子走一遍</li><li>主动说还能怎么改进</li></ol></div>
+    <p class="sub">面试形式来自第三方面经，不是 Stripe 官方说法，以 recruiter 的邮件为准：<a href="https://prepfully.com/interview-guides/stripe-software-engineer" target="_blank" rel="noopener">Prepfully</a>、<a href="https://interviewquery.com/interview-guides/stripe-software-engineer" target="_blank" rel="noopener">Interview Query</a>。</p>
+    <p><a href="#ch1">从第 1 章开始 →</a></p>`;
+  },
+  chapter(m, ch) {
+    m.innerHTML = `<h1>${ch.title}</h1><p class="sub">${ch.goal}</p><h2>1. 讲解</h2>`;
+    ch.sections.forEach(([t, h], i) => m.append(el('div', { className: 'card', id: 'sec' + i }, `<h3>${t}</h3>${h}`)));
+    m.append(el('h2', {}, '2. 动画'), stepper(ch.anim));
+    if (ch.limiter) m.append(limiterToy());
+    m.append(el('h2', {}, '3. Fundamental 概念题'), el('p', { className: 'sub' }, '全对才解锁练习。'));
+    const rest = el('div', { hidden: !S.quiz[ch.id] });
+    const skip = el('button', { hidden: !!S.quiz[ch.id] }, '先跳过，直接做题');
+    const open = () => { rest.hidden = false; skip.hidden = true; };
+    skip.onclick = open;
+    m.append(quiz(ch, open), skip, rest);
+    rest.append(el('h2', {}, '4. 方法论：' + ch.method.name), el('div', { className: 'card' }, `<ol>${ch.method.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol><pre>${esc(ch.method.template)}</pre>`));
+    rest.append(el('h2', {}, '5. 练习（易 → 难）'));
+    ch.problems.forEach(p => rest.append(problemCard(p)));
+    rest.append(exportButton(ch.title, ch.problems));
+    const i = CHAPTERS.indexOf(ch), nxt = CHAPTERS[i + 1];
+    rest.append(el('p', {}, `<a href="#${nxt ? nxt.id : 'mock1'}">下一步：${nxt ? nxt.title : '模拟考 1'} →</a>`));
+  },
+  mock(m, k) {
+    m.innerHTML = `<h1>${k.title}</h1><p class="sub">${k.intro} 限时 ${k.minutes} 分钟。提示和答案交卷后才出现。</p>`;
+    const clock = el('b', {}, `${k.minutes}:00`), start = el('button', { className: 'primary' }, '开始计时'), end = el('button', {}, '交卷，看答案');
+    const row = el('div', { className: 'row' }); row.append(start, end, clock); m.append(row);
+    start.onclick = () => {
+      clearInterval(timer); const until = Date.now() + k.minutes * 60000; start.disabled = true;
+      timer = setInterval(() => {
+        const s = Math.max(0, Math.round((until - Date.now()) / 1000));
+        clock.textContent = s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '时间到';
+        if (!s) clearInterval(timer);
+      }, 500);
+    };
+    k.parts.forEach(p => m.append(problemCard(p, { locked: true })));
+    end.onclick = () => { clearInterval(timer); m.querySelectorAll('.help').forEach(h => h.hidden = false); };
+    m.append(exportButton(k.title, k.parts));
+  },
+  cheat(m) {
+    m.innerHTML = `<h1>Cheatsheet</h1><p class="sub">只有面试方明确允许才能用。不允许的话，把它当考前最后一遍复习。</p>`;
+    const b = el('button', { className: 'primary' }, '打印 / 存 PDF'); b.onclick = () => print(); m.append(b);
+    CHAPTERS.forEach(c => m.append(el('div', { className: 'card' }, `<h3>${c.method.name}</h3><ol>${c.method.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol><pre>${esc(c.method.template)}</pre>`)));
+  },
+  extra(m) {
+    m.innerHTML = `<h1>延伸题</h1><p class="sub">超纲追问。没有标准答案，先自己说 2 分钟，再看思路。</p>`;
+    EXTRAS.forEach(([q, a]) => m.append(el('div', { className: 'card' }, `<h3>${esc(q)}</h3><details><summary>思路</summary><p>${esc(a)}</p></details>`)));
+  },
+};
+
+const ROUTES = [['home', '开始'], ...CHAPTERS.map((c, i) => [c.id, `${i + 1}. ${c.title}`]), null, ...MOCKS.map(k => [k.id, k.title.split('：')[0]]), null, ['cheat', 'Cheatsheet'], ['extra', '延伸题']];
+const current = () => location.hash.slice(1) || 'home';
+function drawNav() {
+  $('#nav').innerHTML = '<b>Python → Stripe</b>' + ROUTES.map(r => {
+    if (!r) return '<hr>';
+    const set = CHAPTERS.find(c => c.id === r[0])?.problems || MOCKS.find(k => k.id === r[0])?.parts;
+    return `<a href="#${r[0]}" class="${current() === r[0] ? 'on' : ''}">${r[1]}${set ? `<span>${set.filter(p => S.passed[p.id]).length}/${set.length}</span>` : ''}</a>`;
+  }).join('');
+}
+function render() {
+  clearInterval(timer);
+  const id = current(), m = el('main', { id: 'main' });
+  $('#main').replaceWith(m);
+  const ch = CHAPTERS.find(c => c.id === id), mk = MOCKS.find(k => k.id === id);
+  if (ch) pages.chapter(m, ch); else if (mk) pages.mock(m, mk); else (pages[id] || pages.home)(m);
+  drawNav(); scrollTo(0, 0);
+}
+addEventListener('hashchange', render);
+render();
+</script>
+</body>
+</html>
