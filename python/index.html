@@ -13,7 +13,7 @@ nav{position:fixed;inset:0 auto 0 0;width:230px;padding:22px 14px;overflow:auto;
 nav b{display:block;padding:0 10px 14px;font-size:15px}nav b a{padding:0;color:var(--ink);font-weight:600;display:inline}nav b a:hover{color:var(--blue)}
 nav a{display:flex;justify-content:space-between;padding:6px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px}
 nav a.on{background:rgba(0,0,0,.06);font-weight:600}
-nav a span{opacity:.55;font-size:12px}
+nav a span{opacity:.55;font-size:12px;white-space:nowrap;flex:none;margin-left:6px}
 nav hr{border:0;border-top:1px solid var(--line);margin:10px}
 main{margin-left:230px;padding:40px 24px 120px;max-width:1070px}
 h1{font-size:34px;letter-spacing:-.02em;margin:0 0 6px}
@@ -243,7 +243,7 @@ function typer(item, { onNext, onDone } = {}) {
     const secs = () => started ? Math.round((Date.now() - started) / 1000) : 0;
     const wpm = () => { const min = (Date.now() - started) / 60000; return started && min > 0 ? Math.round(good / 5 / min) : 0; };
     const acc = () => keys ? Math.round(good / keys * 100) : 100;
-    const show = () => { stat.innerHTML = `<div><b>${wpm()}</b>WPM</div><div><b>${acc()}%</b>准确率</div><div><b>${secs()}s</b>用时</div><div><b>${Math.min(mismatch(), target.length)}/${target.length}</b>进度</div>`; };
+    const show = () => { stat.innerHTML = `<div><b>${wpm()}</b>WPM</div><div><b>${acc()}%</b>准确率</div><div><b>${secs()}s</b>用时</div><div><b>${Math.min(mismatch(), target.length)}/${target.length}</b>字符</div>`; };
     const draw = () => {
       const m = mismatch(), bad = m < st.caret, S = st.text.slice(st.caret), cells = [];
       for (let i = 0; i < st.caret; i++) cells.push([st.text[i], i >= m ? 'bad' : '']);
@@ -467,6 +467,11 @@ function quiz(ch, onPass) {
 
 /* ── 打字题库：纯打字版用，也给首页数题数 ── */
 let _TL = null;
+// 计数：正在做的那组显示“第几题”，其他组显示总题数，做完过的再标出完成数
+function countLabel(items, idx) {
+  const done = items.filter(x => typeState().best[x.id]).length;
+  return (idx >= 0 ? `第 ${idx + 1}/${items.length} 题` : `${items.length} 题`) + (done ? ` · 完成 ${done}` : '');
+}
 function typingLevels() {
   if (_TL) return _TL;
   const strip = h => h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
@@ -566,8 +571,8 @@ const pages = {
     const bar = el('div', { className: 'row' }), lvSel = el('select'), itSel = el('select');
     const fill = () => {
       lvSel.innerHTML = ''; itSel.innerHTML = '';
-      LEVELS.forEach(([n, items], i) => lvSel.append(new Option(`${i + 1} ${n}（${items.filter(x => T.best[x.id]).length}/${items.length}）`, i)));
-      LEVELS[T.level][1].forEach((x, i) => itSel.append(new Option((T.best[x.id] ? '✓ ' : '') + x.title, i)));
+      LEVELS.forEach(([n, items], i) => lvSel.append(new Option(`${i + 1} ${n}（${countLabel(items, i === T.level ? T.idx : -1)}）`, i)));
+      LEVELS[T.level][1].forEach((x, i) => itSel.append(new Option(`${i + 1}. ${x.title}${T.best[x.id] ? ' ✓' : ''}`, i)));
       lvSel.value = T.level; itSel.value = T.idx;
     };
     const prev = el('button', {}, '上一题'), next = el('button', {}, '下一题');
@@ -575,7 +580,7 @@ const pages = {
     bar.append(lvSel, itSel, prev, next, showEx);
     const info = el('p', { className: 'sub' }), holder = el('div'), ex = el('div');
     m.append(bar, info, holder, ex);
-    const go = (lv, idx) => { T.level = lv; T.idx = idx; save(); fill(); load(); };
+    const go = (lv, idx) => { T.level = lv; T.idx = idx; save(); fill(); load(); drawNav(); };
     const step = d => { let lv = T.level, i = T.idx + d; if (i < 0) { if (lv === 0) return; lv--; i = LEVELS[lv][1].length - 1; } else if (i >= LEVELS[lv][1].length) { if (lv === LEVELS.length - 1) return; lv++; i = 0; } go(lv, i); };
     lvSel.onchange = () => go(+lvSel.value, 0);
     itSel.onchange = () => go(T.level, +itSel.value);
@@ -638,9 +643,9 @@ function drawNav() {
   if (current() === 'type') {
     const T = typeState(), L = typingLevels();
     nav.innerHTML = '<b><a href="#home">‹ Python</a></b><small class="lbl">纯打字</small>' + L.map(([n, items], i) => {
-      const on = i === (T.level || 0), done = items.filter(x => T.best[x.id]).length;
-      return `<a href="#type" data-lv="${i}" class="${on ? 'on' : ''}">${i + 1}. ${esc(n)}<span>${done}/${items.length}</span></a>` +
-        (on ? items.map((x, k) => `<a href="#type" data-lv="${i}" data-it="${k}" class="it ${k === T.idx ? 'on2' : ''}">${T.best[x.id] ? '✓ ' : ''}${esc(x.title)}</a>`).join('') : '');
+      const on = i === (T.level || 0);
+      return `<a href="#type" data-lv="${i}" class="${on ? 'on' : ''}">${i + 1}. ${esc(n)}<span>${countLabel(items, on ? T.idx : -1)}</span></a>` +
+        (on ? items.map((x, k) => `<a href="#type" data-lv="${i}" data-it="${k}" class="it ${k === T.idx ? 'on2' : ''}">${k + 1}. ${esc(x.title)}${T.best[x.id] ? ' ✓' : ''}</a>`).join('') : '');
     }).join('');
   } else {
     nav.innerHTML = '<b><a href="#home">‹ Python</a></b>' + ROUTES.map(r => {
