@@ -46,6 +46,20 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--blue);font-size:14px}
 .dot{position:absolute;bottom:6px;width:12px;height:12px;border-radius:50%;margin-left:-6px;transition:all .3s}
 table{border-collapse:collapse;width:100%}td{border-top:1px solid var(--line);padding:9px 6px;vertical-align:top}
 a{color:var(--blue)}
+
+.typebox{font:17px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace;background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px 24px;white-space:pre;overflow:auto;max-height:62vh;outline:none;cursor:text;position:relative}
+.typebox:focus{border-color:#b9b9c2}
+.typebox .ch{color:#b4b4bc}.typebox .ch.ok{color:var(--ink)}
+.typebox .ch.bad{color:var(--red);background:#fdecea;border-radius:3px}
+.typebox .ch.nl{opacity:.5}
+.typebox .ch.cur{box-shadow:inset 2px 0 0 var(--blue);animation:blink 1s steps(2) infinite}
+.typebox:not(:focus) .ch.cur{animation:none;box-shadow:none}
+@keyframes blink{50%{box-shadow:inset 2px 0 0 transparent}}
+.stat{display:flex;gap:28px;margin:14px 0}.stat div{font-size:12px;color:var(--sub)}.stat b{display:block;font-size:28px;color:var(--ink);font-weight:600;line-height:1.2}
+.hint{color:var(--sub);font-size:13px;margin-top:8px}
+select{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:5px 10px;background:#fff;max-width:100%}
+label.chk{font-size:14px;color:var(--sub);display:flex;gap:6px;align-items:center}
+.step{display:flex;gap:12px;margin:14px 0}.step .n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;text-align:center;line-height:24px;margin-top:6px}.step pre{margin:0 0 6px}.step p{margin:0}.trap{background:#fff7e6;border-radius:10px;padding:10px 14px}
 @media(max-width:760px){nav{position:static;width:auto;display:flex;overflow-x:auto;padding:8px;gap:4px;border-right:0}nav a{white-space:nowrap;gap:6px}nav b,nav hr{display:none}main{margin:0;padding:20px 14px 80px}.viz{grid-template-columns:1fr}h1{font-size:27px}}
 @media print{nav,button{display:none}main{margin:0;padding:0}.card{break-inside:avoid;padding:8px 12px;margin:6px 0}body{background:#fff;font-size:12px}pre{font-size:10px}}
 </style>
@@ -56,6 +70,10 @@ a{color:var(--blue)}
 <script src="content.js"></script>
 <script src="theory.js"></script>
 <script src="leetcode.js"></script>
+<script src="typing.js"></script>
+<script src="explain-a.js"></script>
+<script src="explain-b.js"></script>
+<script src="explain-c.js"></script>
 <script>
 const $ = (s, el = document) => el.querySelector(s);
 const el = (tag, attrs = {}, html) => { const e = document.createElement(tag); Object.assign(e, attrs); if (html != null) e.innerHTML = html; return e; };
@@ -307,6 +325,100 @@ const pages = {
       });
     });
   },
+  type(m) {
+    S.type = S.type || { level: 0, idx: 0, best: {}, auto: true };
+    const T = S.type;
+    const strip = h => h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+    const fromProbs = (ps) => ps.map(p => ({ id: 't-' + p.id, title: p.title, desc: strip(p.task).slice(0, 80), task: p.task, code: cleanCode(p.solution) }));
+    const LEVELS = [
+      ['1 基础语法', TYPE_BASIC.map(x => ({ ...x, code: cleanCode(x.code) }))],
+      ['2 课内题解 · 第 1–3 章', fromProbs(CHAPTERS.slice(0, 3).flatMap(c => c.problems))],
+      ['3 课内题解 · 第 4–6 章', fromProbs(CHAPTERS.slice(3, 6).flatMap(c => c.problems))],
+      ['4 课内题解 · 第 7–9 章', fromProbs(CHAPTERS.slice(6).flatMap(c => c.problems))],
+      ['5 LeetCode', fromProbs(LC_GROUPS.flatMap(g => g.problems))],
+      ['6 模拟考', fromProbs(MOCKS.flatMap(k => k.parts))],
+      ['7 Stripe 真题', TYPE_VO.map(x => ({ ...x, code: cleanCode(x.code) }))],
+    ];
+    window.__TYPE_LEVELS = LEVELS;
+    T.level = Math.min(T.level, LEVELS.length - 1); T.idx = Math.min(T.idx, LEVELS[T.level][1].length - 1);
+    m.innerHTML = `<h1>打字练习</h1><p class="sub">像 Monkeytype 一样直接敲代码，从最简单的语法一路敲到 Stripe 真题。敲熟了，面试时手就不卡。</p>`;
+    const bar = el('div', { className: 'row' });
+    const lvSel = el('select'), itSel = el('select');
+    LEVELS.forEach(([n, items], i) => lvSel.append(new Option(`${n}（${items.filter(x => T.best[x.id]).length}/${items.length}）`, i)));
+    const fill = () => { itSel.innerHTML = ''; LEVELS[T.level][1].forEach((x, i) => itSel.append(new Option((T.best[x.id] ? '✓ ' : '') + x.title, i))); lvSel.value = T.level; itSel.value = T.idx; };
+    const prev = el('button', {}, '上一题'), next = el('button', {}, '下一题');
+    const auto = el('label', { className: 'chk' }, '<input type="checkbox"> 自动补缩进'); auto.firstChild.checked = T.auto;
+    auto.firstChild.onchange = () => { T.auto = auto.firstChild.checked; save(); load(); };
+    bar.append(lvSel, itSel, prev, next, auto);
+    const info = el('p', { className: 'sub' }), stat = el('div', { className: 'stat' }), box = el('div', { className: 'typebox', tabIndex: 0 });
+    const res = el('div'), hint = el('p', { className: 'hint' }, '点一下文本框开始。敲第一个字符时开始计时。Esc 重来。用英文输入法。');
+    const ex = el('div');
+    m.append(bar, info, stat, box, hint, res, ex);
+
+    let timerId = null;
+    const go = (lv, idx) => { T.level = lv; T.idx = idx; save(); fill(); load(); };
+    const step = d => { let lv = T.level, i = T.idx + d; if (i < 0) { if (lv === 0) return; lv--; i = LEVELS[lv][1].length - 1; } else if (i >= LEVELS[lv][1].length) { if (lv === LEVELS.length - 1) return; lv++; i = 0; } go(lv, i); };
+    lvSel.onchange = () => go(+lvSel.value, 0);
+    itSel.onchange = () => go(T.level, +itSel.value);
+    prev.onclick = () => step(-1); next.onclick = () => step(1);
+
+    function load() {
+      clearInterval(timerId);
+      const item = LEVELS[T.level][1][T.idx], target = item.code;
+      const b = T.best[item.id];
+      info.innerHTML = `<b>${esc(item.title)}</b>　${esc(item.desc)}${b ? `　<span class="ok">最好成绩 ${b.wpm} WPM · ${b.acc}%</span>` : ''}`;
+      res.innerHTML = '';
+      const e = EXPLAIN[item.id.replace(/^t-/, '')];
+      ex.innerHTML = (item.task ? `<div class="card"><h3>题目</h3>${item.task}</div>` : '') + (e ? `<div class="card"><h3>解析：先看懂，再敲</h3><p>${e.intro}</p>${e.steps.map(([c, say], i) => `<div class="step"><span class="n">${i + 1}</span><div><pre>${esc(c)}</pre><p>${say}</p></div></div>`).join('')}${e.trap ? `<p class="trap"><b>容易错：</b>${e.trap}</p>` : ''}</div>` : '');
+      box.innerHTML = '';
+      const spans = [...target].map(ch => { const sp = el('span', { className: 'ch' + (ch === '\n' ? ' nl' : '') }); sp.textContent = ch === '\n' ? '↵\n' : ch; box.append(sp); return sp; });
+      let typed = [], keys = 0, good = 0, started = 0, done = false;
+      const paint = i => { const t = typed[i]; spans[i].className = 'ch' + (target[i] === '\n' ? ' nl' : '') + (t ? (t.ok ? ' ok' : ' bad') : ''); };
+      const cursor = () => { spans.forEach((sp, i) => sp.classList.remove('cur')); const c = spans[typed.length]; if (c) { c.classList.add('cur'); c.scrollIntoView({ block: 'nearest' }); } };
+      const correctChars = () => typed.filter(t => t.ok && !t.auto).length;
+      const wpm = () => { const min = (Date.now() - started) / 60000; return started && min > 0 ? Math.round(correctChars() / 5 / min) : 0; };
+      const acc = () => keys ? Math.round(good / keys * 100) : 100;
+      const show = () => { stat.innerHTML = `<div><b>${wpm()}</b>WPM</div><div><b>${acc()}%</b>准确率</div><div><b>${started ? Math.round((Date.now() - started) / 1000) : 0}s</b>用时</div><div><b>${typed.length}/${target.length}</b>进度</div>`; };
+      const push = (c, auto) => { const i = typed.length; typed.push({ c, auto, ok: c === target[i] }); paint(i); };
+      const finish = () => {
+        done = true; clearInterval(timerId); show();
+        const w = wpm(), a = acc(), prevBest = T.best[item.id];
+        if (a >= 90 && (!prevBest || w > prevBest.wpm)) { T.best[item.id] = { wpm: w, acc: a }; save(); fill(); drawNav(); }
+        else if (a >= 90 && !T.best[item.id]) { T.best[item.id] = { wpm: w, acc: a }; save(); }
+        res.innerHTML = `<div class="card"><h3>${a >= 90 ? '完成' : '准确率不到 90%，再来一次'}</h3><p>${w} WPM · 准确率 ${a}% · ${Math.round((Date.now() - started) / 1000)} 秒${prevBest ? `（上次最好 ${prevBest.wpm} WPM）` : ''}</p></div>`;
+        const again = el('button', {}, '再来一次'), nx = el('button', { className: 'primary' }, '下一题');
+        again.onclick = load; nx.onclick = () => step(1);
+        const row = el('div', { className: 'row' }); row.append(again, nx); res.append(row);
+      };
+      box.onkeydown = e => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const k = e.key;
+        if (k === 'Escape') { e.preventDefault(); load(); box.focus(); return; }
+        if (done) return;
+        if (k === 'Tab') { e.preventDefault(); return; }
+        if (k === 'Backspace') {
+          e.preventDefault();
+          if (!typed.length) return;
+          const p = typed.pop(); paint(typed.length);
+          if (p.auto) while (typed.length && typed[typed.length - 1].auto) { typed.pop(); paint(typed.length); }
+          cursor(); show(); return;
+        }
+        const c = k === 'Enter' ? '\n' : (k.length === 1 ? k : null);
+        if (c === null) return;
+        e.preventDefault();
+        if (typed.length >= target.length) return;
+        if (!started) { started = Date.now(); timerId = setInterval(show, 250); }
+        keys++; if (c === target[typed.length]) good++;
+        push(c, false);
+        if (c === '\n' && typed[typed.length - 1].ok && T.auto) while (typed.length < target.length && target[typed.length] === ' ') push(' ', true);
+        cursor(); show();
+        if (typed.length >= target.length) finish();
+      };
+      show(); cursor();
+    }
+    fill(); load();
+    box.focus();
+  },
   leetcode(m) {
     m.innerHTML = `<h1>LeetCode 精选</h1><p class="sub">19 道，按套路分 6 组。Stripe 不是以刷题为主的面试，所以只选和它风格接近的：哈希表、滑动窗口、栈、区间、设计类。题号和名字对应 LeetCode，题面是我改写的，原题见 <a href="https://leetcode.com/problemset/" target="_blank" rel="noopener">LeetCode</a>。做完前面 9 章再来。</p>`;
     const all = [];
@@ -328,7 +440,7 @@ const pages = {
   },
 };
 
-const ROUTES = [['home', '开始'], ...CHAPTERS.map((c, i) => [c.id, `${i + 1}. ${c.title}`]), null, ...MOCKS.map(k => [k.id, k.title.split('：')[0]]), null, ['leetcode', 'LeetCode 精选'], ['theory', '八股速查'], ['cheat', 'Cheatsheet'], ['extra', '延伸题']];
+const ROUTES = [['home', '开始'], ['type', '打字练习'], ...CHAPTERS.map((c, i) => [c.id, `${i + 1}. ${c.title}`]), null, ...MOCKS.map(k => [k.id, k.title.split('：')[0]]), null, ['leetcode', 'LeetCode 精选'], ['theory', '八股速查'], ['cheat', 'Cheatsheet'], ['extra', '延伸题']];
 const current = () => location.hash.slice(1) || 'home';
 function drawNav() {
   $('#nav').innerHTML = '<b>Python → Stripe</b>' + ROUTES.map(r => {
