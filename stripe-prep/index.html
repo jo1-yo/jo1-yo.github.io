@@ -60,7 +60,12 @@ a{color:var(--blue)}
 select{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:5px 10px;background:#fff;max-width:100%}
 label.chk{font-size:14px;color:var(--sub);display:flex;gap:6px;align-items:center}
 .step{display:flex;gap:12px;margin:14px 0}.step .n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;text-align:center;line-height:24px;margin-top:6px}.step pre{margin:0 0 6px}.step p{margin:0}.trap{background:#fff7e6;border-radius:10px;padding:10px 14px}
-@media(max-width:760px){nav{position:static;width:auto;display:flex;overflow-x:auto;padding:8px;gap:4px;border-right:0}nav a{white-space:nowrap;gap:6px}nav b,nav hr{display:none}main{margin:0;padding:20px 14px 80px}.viz{grid-template-columns:1fr}h1{font-size:27px}}
+.lbl{display:block;padding:14px 10px 2px;font-size:12px;color:var(--sub)}
+.seg{display:inline-flex;background:#e9e9ee;border-radius:980px;padding:3px;gap:2px;margin:4px 0 8px}.seg button{border:0;background:transparent;padding:4px 18px}.seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pick{display:block;color:var(--ink);text-decoration:none}.pick:hover{border-color:var(--blue)}.pick p{margin:0;color:var(--sub)}
+.xpl{margin-top:12px}.xpl>summary{cursor:pointer;color:var(--sub)}
+table.cov{width:100%;border-collapse:collapse;font-size:14px}table.cov td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}table.cov td.y a{color:var(--green)}table.cov td.n{color:var(--sub)}
+@media(max-width:760px){.two{grid-template-columns:1fr}nav .lbl{display:none}nav{position:static;width:auto;display:flex;overflow-x:auto;padding:8px;gap:4px;border-right:0}nav a{white-space:nowrap;gap:6px}nav b,nav hr{display:none}main{margin:0;padding:20px 14px 80px}.viz{grid-template-columns:1fr}h1{font-size:27px}}
 @media print{nav,button{display:none}main{margin:0;padding:0}.card{break-inside:avoid;padding:8px 12px;margin:6px 0}body{background:#fff;font-size:12px}pre{font-size:10px}}
 </style>
 </head>
@@ -74,6 +79,13 @@ label.chk{font-size:14px;color:var(--sub);display:flex;gap:6px;align-items:cente
 <script src="explain-a.js"></script>
 <script src="explain-b.js"></script>
 <script src="explain-c.js"></script>
+<script src="vo-a.js"></script>
+<script src="vo-b.js"></script>
+<script src="vo-c.js"></script>
+<script src="vo-d.js"></script>
+<script src="vo-e.js"></script>
+<script src="vo.js"></script>
+<script src="coverage.js"></script>
 <script>
 const $ = (s, el = document) => el.querySelector(s);
 const el = (tag, attrs = {}, html) => { const e = document.createElement(tag); Object.assign(e, attrs); if (html != null) e.innerHTML = html; return e; };
@@ -129,6 +141,72 @@ function runPython(code, tests) {
   return (queue = queue.then(job));
 }
 
+/* ── 打字组件（纯打字版和做题版共用） ── */
+function typeState() { S.type = S.type || {}; S.type.best = S.type.best || {}; if (S.type.auto === undefined) S.type.auto = true; return S.type; }
+function explainHTML(id) {
+  const e = EXPLAIN[id.replace(/^t-/, '')];
+  if (!e) return '';
+  return `<h3>解析：先看懂，再敲</h3><p>${e.intro}</p>${e.steps.map(([c, say], i) => `<div class="step"><span class="n">${i + 1}</span><div><pre>${esc(c)}</pre><p>${say}</p></div></div>`).join('')}${e.trap ? `<p class="trap"><b>容易错：</b>${e.trap}</p>` : ''}`;
+}
+function typer(item, { onNext, onDone } = {}) {
+  const T = typeState(), target = item.code;
+  const root = el('div'), stat = el('div', { className: 'stat' }), box = el('div', { className: 'typebox', tabIndex: 0 }), res = el('div');
+  const hint = el('p', { className: 'hint' }, '点一下文本框开始。敲第一个字符时开始计时。Esc 重来。用英文输入法。');
+  const auto = el('label', { className: 'chk' }, '<input type="checkbox"> 自动补缩进'); auto.firstChild.checked = T.auto;
+  auto.firstChild.onchange = () => { T.auto = auto.firstChild.checked; save(); load(); };
+  root.append(stat, box, hint, auto, res);
+  let timerId = null;
+  function load() {
+    clearInterval(timerId); res.innerHTML = ''; box.innerHTML = '';
+    const spans = [...target].map(ch => { const sp = el('span', { className: 'ch' + (ch === '\n' ? ' nl' : '') }); sp.textContent = ch === '\n' ? '↵\n' : ch; box.append(sp); return sp; });
+    let typed = [], keys = 0, good = 0, started = 0, done = false;
+    const paint = i => { const t = typed[i]; spans[i].className = 'ch' + (target[i] === '\n' ? ' nl' : '') + (t ? (t.ok ? ' ok' : ' bad') : ''); };
+    const cursor = () => { spans.forEach(sp => sp.classList.remove('cur')); const c = spans[typed.length]; if (c) { c.classList.add('cur'); c.scrollIntoView({ block: 'nearest' }); } };
+    const correctChars = () => typed.filter(t => t.ok && !t.auto).length;
+    const wpm = () => { const min = (Date.now() - started) / 60000; return started && min > 0 ? Math.round(correctChars() / 5 / min) : 0; };
+    const acc = () => keys ? Math.round(good / keys * 100) : 100;
+    const show = () => { stat.innerHTML = `<div><b>${wpm()}</b>WPM</div><div><b>${acc()}%</b>准确率</div><div><b>${started ? Math.round((Date.now() - started) / 1000) : 0}s</b>用时</div><div><b>${typed.length}/${target.length}</b>进度</div>`; };
+    const push = (c, isAuto) => { const i = typed.length; typed.push({ c, auto: isAuto, ok: c === target[i] }); paint(i); };
+    const finish = () => {
+      done = true; clearInterval(timerId); show();
+      const w = wpm(), a = acc(), prevBest = T.best[item.id];
+      if (a >= 90 && (!prevBest || w > prevBest.wpm)) { T.best[item.id] = { wpm: w, acc: a }; save(); drawNav(); onDone && onDone(); }
+      res.innerHTML = `<div class="card"><h3>${a >= 90 ? '完成' : '准确率不到 90%，再来一次'}</h3><p>${w} WPM · 准确率 ${a}% · ${Math.round((Date.now() - started) / 1000)} 秒${prevBest ? `（上次最好 ${prevBest.wpm} WPM）` : ''}</p></div>`;
+      const again = el('button', {}, '再来一次'), row = el('div', { className: 'row' });
+      again.onclick = () => { load(); box.focus(); }; row.append(again);
+      if (onNext) { const nx = el('button', { className: 'primary' }, '下一题'); nx.onclick = onNext; row.append(nx); }
+      res.append(row);
+    };
+    box.onkeydown = e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key;
+      if (k === 'Escape') { e.preventDefault(); load(); box.focus(); return; }
+      if (done) return;
+      if (k === 'Tab') { e.preventDefault(); return; }
+      if (k === 'Backspace') {
+        e.preventDefault();
+        if (!typed.length) return;
+        const p = typed.pop(); paint(typed.length);
+        if (p.auto) while (typed.length && typed[typed.length - 1].auto) { typed.pop(); paint(typed.length); }
+        cursor(); show(); return;
+      }
+      const c = k === 'Enter' ? '\n' : (k.length === 1 ? k : null);
+      if (c === null) return;
+      e.preventDefault();
+      if (typed.length >= target.length) return;
+      if (!started) { started = Date.now(); timerId = setInterval(() => root.isConnected ? show() : clearInterval(timerId), 250); }
+      keys++; if (c === target[typed.length]) good++;
+      push(c, false);
+      if (c === '\n' && typed[typed.length - 1].ok && T.auto) while (typed.length < target.length && target[typed.length] === ' ') push(' ', true);
+      cursor(); show();
+      if (typed.length >= target.length) finish();
+    };
+    show(); cursor();
+  }
+  load();
+  return root;
+}
+
 /* ── 组件 ── */
 function problemCard(p, { locked = false } = {}) {
   const c = el('div', { className: 'card' });
@@ -169,6 +247,27 @@ function problemCard(p, { locked = false } = {}) {
   if (p.variants.length) help.append(el('details', {}, `<summary>变种题</summary><ol>${p.variants.map(([q, tip]) => `<li>${esc(q)}<br><span class="sub">改哪里：${esc(tip)}</span></li>`).join('')}</ol>`));
   c.append(help);
   return c;
+}
+
+/* ── 练习区：自己写 / 打字 两种方式 ── */
+function typeCard(p) {
+  const T = typeState(), id = 't-' + p.id;
+  const c = el('div', { className: 'card' }, `<h3><span class="tag">${p.level}</span>${p.title} <span class="ok mark">${T.best[id] ? '✓' : ''}</span></h3>${p.task}`);
+  c.append(typer({ id, code: cleanCode(p.solution) }, { onDone: () => { $('.mark', c).textContent = '✓'; } }));
+  const x = explainHTML(id);
+  if (x) c.append(el('details', { className: 'xpl', open: true }, `<summary>逐行解析</summary>${x}`));
+  return c;
+}
+function practice(problems) {
+  const wrap = el('div'), bar = el('div', { className: 'seg' }), list = el('div');
+  const draw = () => {
+    bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === (S.pmode || 'write')));
+    list.innerHTML = ''; problems.forEach(p => list.append(S.pmode === 'type' ? typeCard(p) : problemCard(p)));
+  };
+  [['write', '自己写'], ['type', '打字']].forEach(([m, t]) => { const b = el('button', {}, t); b.dataset.m = m; b.onclick = () => { S.pmode = m; save(); draw(); }; bar.append(b); });
+  wrap.append(el('p', { className: 'sub' }, '练习方式：<b>自己写</b>＝看题目自己写，点“运行测试”；<b>打字</b>＝照着参考解答一个字一个字敲，旁边有逐行讲解。第一遍写不出来，就先打字，敲完再回来自己写。'), bar, list);
+  draw();
+  return wrap;
 }
 
 function stepper(a) {
@@ -253,15 +352,33 @@ function quiz(ch, onPass) {
   return c;
 }
 
+/* ── 打字题库：纯打字版用，也给首页数题数 ── */
+function typingLevels() {
+  const strip = h => h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+  const fromProbs = ps => ps.map(p => ({ id: 't-' + p.id, title: p.title, desc: strip(p.task).slice(0, 80), task: p.task, code: cleanCode(p.solution) }));
+  return [
+    ['基础语法', TYPE_BASIC.map(x => ({ ...x, code: cleanCode(x.code) }))],
+    ['课内题解 · 第 1–3 章', fromProbs(CHAPTERS.slice(0, 3).flatMap(c => c.problems))],
+    ['课内题解 · 第 4–6 章', fromProbs(CHAPTERS.slice(3, 6).flatMap(c => c.problems))],
+    ['课内题解 · 第 7–9 章', fromProbs(CHAPTERS.slice(6).flatMap(c => c.problems))],
+    ['LeetCode', fromProbs(LC_GROUPS.flatMap(g => g.problems))],
+    ['模拟考', fromProbs(MOCKS.flatMap(k => k.parts))],
+    ...VO_GROUPS.map(g => [g.title, fromProbs(g.problems)]),
+  ];
+}
+
 /* ── 页面 ── */
 const pages = {
   home(m) {
-    m.innerHTML = `<h1>从零到 Stripe 面试</h1><p class="sub">9 章，每章：看讲解和动画 → 过概念题 → 做 3 道题。最后 3 套模拟考。</p>
-    <h2>两种走法</h2><div class="card"><p><b>慢慢学</b>：一天一到两章，按左边顺序。<br><b>半天速通</b>：照下表，每章 25 分钟，只记那一句话，只做中档题。</p>
-    <table>${CHAPTERS.map((c, i) => `<tr><td><a href="#${c.id}">${i + 1}. ${c.title}</a></td><td>${esc(c.sprint)}</td><td class="sub">${c.problems[1].title}</td></tr>`).join('')}</table></div>
+    const nType = typingLevels().reduce((n, l) => n + l[1].length, 0), nVo = VO_GROUPS.reduce((n, g) => n + g.problems.length, 0);
+    m.innerHTML = `<h1>从零到 Stripe 面试</h1><p class="sub">两个版本，按你现在的状态选。</p>
+    <div class="two"><a class="card pick" href="#type"><h3>纯打字版</h3><p>只给答案，直接敲，像 Monkeytype。${nType} 题，从最简单的语法一路到面经原题。练手速和肌肉记忆。</p></a>
+    <a class="card pick" href="#ch1"><h3>做题版</h3><p>每章：知识点和动画 → 概念题 → 练习。练习可以切换“自己写”（跑测试）或“打字”（照解答敲，带逐行讲解）。后面还有 ${nVo} 道面经题。</p></a></div>
+    <h2>做题版路线</h2><div class="card"><p><b>慢慢学</b>：一天一到两章，按左边顺序。<br><b>半天速通</b>：照下表，每章 25 分钟，只记那一句话，只做中档题。</p>
+    <table>${CHAPTERS.map((c, i) => `<tr><td><a href="#${c.id}">${i + 1}. ${c.title}</a></td><td>${esc(c.sprint)}</td><td class="sub">${c.problems[1].title}</td></tr>`).join('')}</table>
+    <p>9 章之后：<a href="#mock1">3 套模拟考</a> → <a href="#leetcode">LeetCode 精选</a> → <a href="#${VO_GROUPS[0].id}">面经题库（${nVo} 题）</a> → <a href="#coverage">覆盖清单</a>。</p></div>
     <h2>面试时按这个顺序说话</h2><div class="card"><ol><li>用自己的话复述题目</li><li>问边界：空输入？重复？格式错误？</li><li>说思路，再动手</li><li>写完用例子走一遍</li><li>主动说还能怎么改进</li></ol></div>
-    <p class="sub">面试形式来自第三方面经，不是 Stripe 官方说法，以 recruiter 的邮件为准：<a href="https://prepfully.com/interview-guides/stripe-software-engineer" target="_blank" rel="noopener">Prepfully</a>、<a href="https://interviewquery.com/interview-guides/stripe-software-engineer" target="_blank" rel="noopener">Interview Query</a>。</p>
-    <p><a href="#ch1">从第 1 章开始 →</a></p>`;
+    <p class="sub">面试形式来自第三方面经，不是 Stripe 官方说法，以 recruiter 的邮件为准：<a href="https://prepfully.com/interview-guides/stripe-software-engineer" target="_blank" rel="noopener">Prepfully</a>、<a href="https://interviewquery.com/interview-guides/stripe-software-engineer" target="_blank" rel="noopener">Interview Query</a>。</p>`;
   },
   chapter(m, ch) {
     m.innerHTML = `<h1>${ch.title}</h1><p class="sub">${ch.goal}</p><h2>1. 讲解</h2>`;
@@ -276,7 +393,7 @@ const pages = {
     m.append(quiz(ch, open), skip, rest);
     rest.append(el('h2', {}, '4. 方法论：' + ch.method.name), el('div', { className: 'card' }, `<ol>${ch.method.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol><pre>${esc(ch.method.template)}</pre>`));
     rest.append(el('h2', {}, '5. 练习（易 → 难）'));
-    ch.problems.forEach(p => rest.append(problemCard(p)));
+    rest.append(practice(ch.problems));
     rest.append(exportButton(ch.title, ch.problems));
     const i = CHAPTERS.indexOf(ch), nxt = CHAPTERS[i + 1];
     rest.append(el('p', {}, `<a href="#${nxt ? nxt.id : 'mock1'}">下一步：${nxt ? nxt.title : '模拟考 1'} →</a>`));
@@ -326,98 +443,56 @@ const pages = {
     });
   },
   type(m) {
-    S.type = S.type || { level: 0, idx: 0, best: {}, auto: true };
-    const T = S.type;
-    const strip = h => h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
-    const fromProbs = (ps) => ps.map(p => ({ id: 't-' + p.id, title: p.title, desc: strip(p.task).slice(0, 80), task: p.task, code: cleanCode(p.solution) }));
-    const LEVELS = [
-      ['1 基础语法', TYPE_BASIC.map(x => ({ ...x, code: cleanCode(x.code) }))],
-      ['2 课内题解 · 第 1–3 章', fromProbs(CHAPTERS.slice(0, 3).flatMap(c => c.problems))],
-      ['3 课内题解 · 第 4–6 章', fromProbs(CHAPTERS.slice(3, 6).flatMap(c => c.problems))],
-      ['4 课内题解 · 第 7–9 章', fromProbs(CHAPTERS.slice(6).flatMap(c => c.problems))],
-      ['5 LeetCode', fromProbs(LC_GROUPS.flatMap(g => g.problems))],
-      ['6 模拟考', fromProbs(MOCKS.flatMap(k => k.parts))],
-      ['7 Stripe 真题', TYPE_VO.map(x => ({ ...x, code: cleanCode(x.code) }))],
-    ];
+    const T = typeState(), LEVELS = typingLevels();
     window.__TYPE_LEVELS = LEVELS;
-    T.level = Math.min(T.level, LEVELS.length - 1); T.idx = Math.min(T.idx, LEVELS[T.level][1].length - 1);
-    m.innerHTML = `<h1>打字练习</h1><p class="sub">像 Monkeytype 一样直接敲代码，从最简单的语法一路敲到 Stripe 真题。敲熟了，面试时手就不卡。</p>`;
-    const bar = el('div', { className: 'row' });
-    const lvSel = el('select'), itSel = el('select');
-    LEVELS.forEach(([n, items], i) => lvSel.append(new Option(`${n}（${items.filter(x => T.best[x.id]).length}/${items.length}）`, i)));
-    const fill = () => { itSel.innerHTML = ''; LEVELS[T.level][1].forEach((x, i) => itSel.append(new Option((T.best[x.id] ? '✓ ' : '') + x.title, i))); lvSel.value = T.level; itSel.value = T.idx; };
+    T.level = Math.min(T.level || 0, LEVELS.length - 1); T.idx = Math.min(T.idx || 0, LEVELS[T.level][1].length - 1);
+    m.innerHTML = `<h1>打字练习 · 纯打字版</h1><p class="sub">只给答案，直接敲，像 Monkeytype。从最简单的语法一路敲到 Stripe 面经题。想边学边做，去<a href="#ch1">做题版</a>。</p>`;
+    const bar = el('div', { className: 'row' }), lvSel = el('select'), itSel = el('select');
+    const fill = () => {
+      lvSel.innerHTML = ''; itSel.innerHTML = '';
+      LEVELS.forEach(([n, items], i) => lvSel.append(new Option(`${i + 1} ${n}（${items.filter(x => T.best[x.id]).length}/${items.length}）`, i)));
+      LEVELS[T.level][1].forEach((x, i) => itSel.append(new Option((T.best[x.id] ? '✓ ' : '') + x.title, i)));
+      lvSel.value = T.level; itSel.value = T.idx;
+    };
     const prev = el('button', {}, '上一题'), next = el('button', {}, '下一题');
-    const auto = el('label', { className: 'chk' }, '<input type="checkbox"> 自动补缩进'); auto.firstChild.checked = T.auto;
-    auto.firstChild.onchange = () => { T.auto = auto.firstChild.checked; save(); load(); };
-    bar.append(lvSel, itSel, prev, next, auto);
-    const info = el('p', { className: 'sub' }), stat = el('div', { className: 'stat' }), box = el('div', { className: 'typebox', tabIndex: 0 });
-    const res = el('div'), hint = el('p', { className: 'hint' }, '点一下文本框开始。敲第一个字符时开始计时。Esc 重来。用英文输入法。');
-    const ex = el('div');
-    m.append(bar, info, stat, box, hint, res, ex);
-
-    let timerId = null;
+    const showEx = el('label', { className: 'chk' }, '<input type="checkbox"> 看题目和解析'); showEx.firstChild.checked = !!T.showEx;
+    bar.append(lvSel, itSel, prev, next, showEx);
+    const info = el('p', { className: 'sub' }), holder = el('div'), ex = el('div');
+    m.append(bar, info, holder, ex);
     const go = (lv, idx) => { T.level = lv; T.idx = idx; save(); fill(); load(); };
     const step = d => { let lv = T.level, i = T.idx + d; if (i < 0) { if (lv === 0) return; lv--; i = LEVELS[lv][1].length - 1; } else if (i >= LEVELS[lv][1].length) { if (lv === LEVELS.length - 1) return; lv++; i = 0; } go(lv, i); };
     lvSel.onchange = () => go(+lvSel.value, 0);
     itSel.onchange = () => go(T.level, +itSel.value);
     prev.onclick = () => step(-1); next.onclick = () => step(1);
-
+    showEx.firstChild.onchange = () => { T.showEx = showEx.firstChild.checked; save(); ex.hidden = !T.showEx; };
     function load() {
-      clearInterval(timerId);
-      const item = LEVELS[T.level][1][T.idx], target = item.code;
-      const b = T.best[item.id];
+      const item = LEVELS[T.level][1][T.idx], b = T.best[item.id];
       info.innerHTML = `<b>${esc(item.title)}</b>　${esc(item.desc)}${b ? `　<span class="ok">最好成绩 ${b.wpm} WPM · ${b.acc}%</span>` : ''}`;
-      res.innerHTML = '';
-      const e = EXPLAIN[item.id.replace(/^t-/, '')];
-      ex.innerHTML = (item.task ? `<div class="card"><h3>题目</h3>${item.task}</div>` : '') + (e ? `<div class="card"><h3>解析：先看懂，再敲</h3><p>${e.intro}</p>${e.steps.map(([c, say], i) => `<div class="step"><span class="n">${i + 1}</span><div><pre>${esc(c)}</pre><p>${say}</p></div></div>`).join('')}${e.trap ? `<p class="trap"><b>容易错：</b>${e.trap}</p>` : ''}</div>` : '');
-      box.innerHTML = '';
-      const spans = [...target].map(ch => { const sp = el('span', { className: 'ch' + (ch === '\n' ? ' nl' : '') }); sp.textContent = ch === '\n' ? '↵\n' : ch; box.append(sp); return sp; });
-      let typed = [], keys = 0, good = 0, started = 0, done = false;
-      const paint = i => { const t = typed[i]; spans[i].className = 'ch' + (target[i] === '\n' ? ' nl' : '') + (t ? (t.ok ? ' ok' : ' bad') : ''); };
-      const cursor = () => { spans.forEach((sp, i) => sp.classList.remove('cur')); const c = spans[typed.length]; if (c) { c.classList.add('cur'); c.scrollIntoView({ block: 'nearest' }); } };
-      const correctChars = () => typed.filter(t => t.ok && !t.auto).length;
-      const wpm = () => { const min = (Date.now() - started) / 60000; return started && min > 0 ? Math.round(correctChars() / 5 / min) : 0; };
-      const acc = () => keys ? Math.round(good / keys * 100) : 100;
-      const show = () => { stat.innerHTML = `<div><b>${wpm()}</b>WPM</div><div><b>${acc()}%</b>准确率</div><div><b>${started ? Math.round((Date.now() - started) / 1000) : 0}s</b>用时</div><div><b>${typed.length}/${target.length}</b>进度</div>`; };
-      const push = (c, auto) => { const i = typed.length; typed.push({ c, auto, ok: c === target[i] }); paint(i); };
-      const finish = () => {
-        done = true; clearInterval(timerId); show();
-        const w = wpm(), a = acc(), prevBest = T.best[item.id];
-        if (a >= 90 && (!prevBest || w > prevBest.wpm)) { T.best[item.id] = { wpm: w, acc: a }; save(); fill(); drawNav(); }
-        else if (a >= 90 && !T.best[item.id]) { T.best[item.id] = { wpm: w, acc: a }; save(); }
-        res.innerHTML = `<div class="card"><h3>${a >= 90 ? '完成' : '准确率不到 90%，再来一次'}</h3><p>${w} WPM · 准确率 ${a}% · ${Math.round((Date.now() - started) / 1000)} 秒${prevBest ? `（上次最好 ${prevBest.wpm} WPM）` : ''}</p></div>`;
-        const again = el('button', {}, '再来一次'), nx = el('button', { className: 'primary' }, '下一题');
-        again.onclick = load; nx.onclick = () => step(1);
-        const row = el('div', { className: 'row' }); row.append(again, nx); res.append(row);
-      };
-      box.onkeydown = e => {
-        if (e.ctrlKey || e.metaKey || e.altKey) return;
-        const k = e.key;
-        if (k === 'Escape') { e.preventDefault(); load(); box.focus(); return; }
-        if (done) return;
-        if (k === 'Tab') { e.preventDefault(); return; }
-        if (k === 'Backspace') {
-          e.preventDefault();
-          if (!typed.length) return;
-          const p = typed.pop(); paint(typed.length);
-          if (p.auto) while (typed.length && typed[typed.length - 1].auto) { typed.pop(); paint(typed.length); }
-          cursor(); show(); return;
-        }
-        const c = k === 'Enter' ? '\n' : (k.length === 1 ? k : null);
-        if (c === null) return;
-        e.preventDefault();
-        if (typed.length >= target.length) return;
-        if (!started) { started = Date.now(); timerId = setInterval(show, 250); }
-        keys++; if (c === target[typed.length]) good++;
-        push(c, false);
-        if (c === '\n' && typed[typed.length - 1].ok && T.auto) while (typed.length < target.length && target[typed.length] === ' ') push(' ', true);
-        cursor(); show();
-        if (typed.length >= target.length) finish();
-      };
-      show(); cursor();
+      holder.innerHTML = ''; holder.append(typer(item, { onNext: () => step(1), onDone: () => { fill(); load2(); } }));
+      ex.innerHTML = (item.task ? `<div class="card"><h3>题目</h3>${item.task}</div>` : '') + (explainHTML(item.id) ? `<div class="card">${explainHTML(item.id)}</div>` : '');
+      ex.hidden = !T.showEx;
+      holder.querySelector('.typebox').focus();
     }
+    // 完成后只刷新“最好成绩”那一行，不重置正在显示的完成卡片
+    function load2() { const item = LEVELS[T.level][1][T.idx], b = T.best[item.id]; info.innerHTML = `<b>${esc(item.title)}</b>　${esc(item.desc)}${b ? `　<span class="ok">最好成绩 ${b.wpm} WPM · ${b.acc}%</span>` : ''}`; }
     fill(); load();
-    box.focus();
+  },
+  vogroup(m, g) {
+    m.innerHTML = `<h1>${g.title}</h1><p class="sub">${g.why}</p><h2>1. 知识点</h2>`;
+    g.points.forEach(([t, h]) => m.append(el('div', { className: 'card' }, `<h3>${t}</h3><p>${h}</p>`)));
+    m.append(el('h2', {}, '2. 方法论：' + g.method.name), el('div', { className: 'card' }, `<ol>${g.method.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol><pre>${esc(g.method.template)}</pre>`));
+    m.append(el('h2', {}, '3. 练习（易 → 难）'), practice(g.problems), exportButton(g.title, g.problems));
+    m.append(el('p', { className: 'sub' }, '题目来自网上候选人的面经报告（<a href="https://voprep.com/category/stripe/" target="_blank" rel="noopener">voprep</a>、<a href="https://www.fastprep.io/stripe-interview" target="_blank" rel="noopener">FastPrep</a>、<a href="https://prachub.com" target="_blank" rel="noopener">PracHub</a>、Blind 等），不是 Stripe 官方题库。题面是我用自己的话改写的，没公开的规则我补过，以你拿到的真题为准。'));
+    const i = VO_GROUPS.indexOf(g), nxt = VO_GROUPS[i + 1];
+    m.append(el('p', {}, nxt ? `<a href="#${nxt.id}">下一组：${nxt.title} →</a>` : '<a href="#coverage">看题目覆盖清单 →</a>'));
+  },
+  coverage(m) {
+    m.innerHTML = `<h1>题目覆盖清单</h1><p class="sub">网上 Stripe 面经里出现过的题名，哪些这里有、哪些没有。题名来自 <a href="https://www.fastprep.io/stripe-interview" target="_blank" rel="noopener">FastPrep</a>、<a href="https://voprep.com/category/stripe/" target="_blank" rel="noopener">voprep</a> 等的公开目录。很多题只有题名、没有公开题面，我按题名补规则写成同类题，标了“补”。</p>`;
+    const have = COVERAGE.filter(r => r[2]).length;
+    m.append(el('p', {}, `共 ${COVERAGE.length} 个题名，已覆盖 <b>${have}</b>。点“有”跳到对应题组。`));
+    const t = el('table', { className: 'cov' });
+    t.innerHTML = COVERAGE.map(([name, kind, grp, note]) => `<tr><td>${esc(name)}</td><td class="sub">${esc(kind)}</td>${grp ? `<td class="y"><a href="#${grp}">有</a>${note ? `<span class="sub"> ${esc(note)}</span>` : ''}</td>` : '<td class="n">没有</td>'}</tr>`).join('');
+    m.append(t);
   },
   leetcode(m) {
     m.innerHTML = `<h1>LeetCode 精选</h1><p class="sub">19 道，按套路分 6 组。Stripe 不是以刷题为主的面试，所以只选和它风格接近的：哈希表、滑动窗口、栈、区间、设计类。题号和名字对应 LeetCode，题面是我改写的，原题见 <a href="https://leetcode.com/problemset/" target="_blank" rel="noopener">LeetCode</a>。做完前面 9 章再来。</p>`;
@@ -425,14 +500,14 @@ const pages = {
     LC_GROUPS.forEach(g => {
       m.append(el('h2', {}, g.title), el('p', { className: 'sub' }, g.why),
         el('div', { className: 'card' }, `<h3>方法论：${esc(g.method.name)}</h3><ol>${g.method.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><pre>${esc(g.method.template)}</pre>`));
-      g.problems.forEach(p => { all.push(p); m.append(problemCard(p)); });
+      all.push(...g.problems); m.append(practice(g.problems));
     });
     m.append(exportButton('LeetCode 精选', all));
   },
   cheat(m) {
     m.innerHTML = `<h1>Cheatsheet</h1><p class="sub">只有面试方明确允许才能用。不允许的话，把它当考前最后一遍复习。</p>`;
     const b = el('button', { className: 'primary' }, '打印 / 存 PDF'); b.onclick = () => print(); m.append(b);
-    [...CHAPTERS, ...LC_GROUPS].forEach(c => m.append(el('div', { className: 'card' }, `<h3>${c.method.name}</h3><ol>${c.method.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol><pre>${esc(c.method.template)}</pre>`)));
+    [...CHAPTERS, ...LC_GROUPS, ...VO_GROUPS].forEach(c => m.append(el('div', { className: 'card' }, `<h3>${c.method.name}</h3><ol>${c.method.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol><pre>${esc(c.method.template)}</pre>`)));
   },
   extra(m) {
     m.innerHTML = `<h1>延伸题</h1><p class="sub">超纲追问。没有标准答案，先自己说 2 分钟，再看思路。</p>`;
@@ -440,12 +515,13 @@ const pages = {
   },
 };
 
-const ROUTES = [['home', '开始'], ['type', '打字练习'], ...CHAPTERS.map((c, i) => [c.id, `${i + 1}. ${c.title}`]), null, ...MOCKS.map(k => [k.id, k.title.split('：')[0]]), null, ['leetcode', 'LeetCode 精选'], ['theory', '八股速查'], ['cheat', 'Cheatsheet'], ['extra', '延伸题']];
+const ROUTES = [['home', '开始'], 'label:纯打字版（只敲答案）', ['type', '打字练习'], 'label:做题版（知识点 → 练习）', ...CHAPTERS.map((c, i) => [c.id, `${i + 1}. ${c.title}`]), null, ...MOCKS.map(k => [k.id, k.title.split('：')[0]]), null, ['leetcode', 'LeetCode 精选'], 'label:Stripe 面经题库', ...VO_GROUPS.map(g => [g.id, g.title]), ['coverage', '题目覆盖清单'], null, ['theory', '八股速查'], ['cheat', 'Cheatsheet'], ['extra', '延伸题']];
 const current = () => location.hash.slice(1) || 'home';
 function drawNav() {
   $('#nav').innerHTML = '<b>Python → Stripe</b>' + ROUTES.map(r => {
     if (!r) return '<hr>';
-    const set = CHAPTERS.find(c => c.id === r[0])?.problems || MOCKS.find(k => k.id === r[0])?.parts || (r[0] === 'leetcode' ? LC_GROUPS.flatMap(g => g.problems) : null);
+    if (typeof r === 'string') return `<small class="lbl">${r.slice(6)}</small>`;
+    const set = CHAPTERS.find(c => c.id === r[0])?.problems || MOCKS.find(k => k.id === r[0])?.parts || VO_GROUPS.find(g => g.id === r[0])?.problems || (r[0] === 'leetcode' ? LC_GROUPS.flatMap(g => g.problems) : null);
     return `<a href="#${r[0]}" class="${current() === r[0] ? 'on' : ''}">${r[1]}${set ? `<span>${set.filter(p => S.passed[p.id]).length}/${set.length}</span>` : ''}</a>`;
   }).join('');
 }
@@ -453,8 +529,8 @@ function render() {
   clearInterval(timer);
   const id = current(), m = el('main', { id: 'main' });
   $('#main').replaceWith(m);
-  const ch = CHAPTERS.find(c => c.id === id), mk = MOCKS.find(k => k.id === id);
-  if (ch) pages.chapter(m, ch); else if (mk) pages.mock(m, mk); else (pages[id] || pages.home)(m);
+  const ch = CHAPTERS.find(c => c.id === id), mk = MOCKS.find(k => k.id === id), vg = VO_GROUPS.find(g => g.id === id);
+  if (ch) pages.chapter(m, ch); else if (mk) pages.mock(m, mk); else if (vg) pages.vogroup(m, vg); else (pages[id] || pages.home)(m);
   drawNav(); scrollTo(0, 0);
 }
 addEventListener('hashchange', render);
