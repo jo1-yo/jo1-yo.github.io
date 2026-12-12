@@ -65,12 +65,25 @@ label.chk{font-size:14px;color:var(--sub);display:flex;gap:6px;align-items:cente
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pick{display:block;color:var(--ink);text-decoration:none}.pick:hover{border-color:var(--blue)}.pick p{margin:0;color:var(--sub)}
 .xpl{margin-top:12px}.xpl>summary{cursor:pointer;color:var(--sub)}
 table.cov{width:100%;border-collapse:collapse;font-size:14px}table.cov td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}table.cov td.y a{color:var(--green)}table.cov td.n{color:var(--sub)}
-@media(max-width:760px){.two{grid-template-columns:1fr}nav .lbl{display:none}nav{position:static;width:auto;display:flex;overflow-x:auto;padding:8px;gap:4px;border-right:0}nav a{white-space:nowrap;gap:6px}nav b,nav hr{display:none}main{margin:0;padding:20px 14px 80px}.viz{grid-template-columns:1fr}h1{font-size:27px}}
+.pane-l{font-size:12px;color:var(--sub);margin:14px 0 4px}
+.ref{font:15px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);border-radius:12px;padding:12px 16px;margin:0;max-height:260px;overflow:auto;white-space:pre}
+.ref span{color:var(--ink)}.ref .d{color:#a9a9b3}.ref .now{background:#cfe3ff;border-radius:3px}.ref .err{background:#f8c9c9;border-radius:3px}
+.editor{counter-reset:ln;font:15px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px 12px 0;min-height:130px;max-height:420px;overflow:auto;outline:none;cursor:text}
+.editor:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
+.editor .ln{counter-increment:ln;position:relative;padding-left:56px;white-space:pre;min-height:1.7em}
+.editor .ln::before{content:counter(ln);position:absolute;left:0;width:38px;text-align:right;color:#b4b4bc}
+.editor .bad{color:var(--red);background:#fdecea;border-radius:3px}
+.caret{display:inline-block;width:2px;height:1.25em;background:var(--blue);vertical-align:text-bottom;margin-right:-2px;animation:blink 1s steps(2) infinite}.editor:not(:focus) .caret{animation:none;opacity:.35}
+#ver{position:fixed;top:12px;right:20px;z-index:30;display:flex;gap:2px;padding:3px;background:rgba(255,255,255,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:980px}
+#ver button{border:0;background:transparent;padding:4px 14px;font-size:13px}#ver button.on{background:var(--ink);color:#fff}
+nav a.it{padding:3px 10px 3px 24px;font-size:13px;color:var(--sub);display:block}nav a.it.on2{color:var(--ink);font-weight:600}
+@media(max-width:760px){#ver{position:static;margin:8px;justify-content:center}.two{grid-template-columns:1fr}nav .lbl{display:none}nav{position:static;width:auto;display:flex;overflow-x:auto;padding:8px;gap:4px;border-right:0}nav a{white-space:nowrap;gap:6px}nav b,nav hr{display:none}main{margin:0;padding:20px 14px 80px}.viz{grid-template-columns:1fr}h1{font-size:27px}}
 @media print{nav,button{display:none}main{margin:0;padding:0}.card{break-inside:avoid;padding:8px 12px;margin:6px 0}body{background:#fff;font-size:12px}pre{font-size:10px}}
 </style>
 </head>
 <body>
 <nav id="nav"></nav>
+<div id="ver"></div>
 <main id="main"></main>
 <script src="content.js"></script>
 <script src="theory.js"></script>
@@ -141,37 +154,123 @@ function runPython(code, tests) {
   return (queue = queue.then(job));
 }
 
-/* ── 打字组件（纯打字版和做题版共用） ── */
-function typeState() { S.type = S.type || {}; S.type.best = S.type.best || {}; if (S.type.auto === undefined) S.type.auto = true; return S.type; }
+/* ── 打字组件（纯打字版和做题版共用）：像 VS Code 一样的编辑器 ── */
+function typeState() { S.type = S.type || {}; S.type.best = S.type.best || {}; if (S.type.assist === undefined) S.type.assist = true; return S.type; }
 function explainHTML(id) {
   const e = EXPLAIN[id.replace(/^t-/, '')];
   if (!e) return '';
   return `<h3>解析：先看懂，再敲</h3><p>${e.intro}</p>${e.steps.map(([c, say], i) => `<div class="step"><span class="n">${i + 1}</span><div><pre>${esc(c)}</pre><p>${say}</p></div></div>`).join('')}${e.trap ? `<p class="trap"><b>容易错：</b>${e.trap}</p>` : ''}`;
 }
+
+// 编辑器规则，照 VS Code 的 Python 默认行为：括号和引号自动补全、敲右括号直接跳过去、回车自动缩进、
+// 冒号后缩进、return/pass 后回退一级、在行首空白里退格一次退一级、else/elif/except 敲完冒号自动对齐。
+const PAIRS = { '(': ')', '[': ']', '{': '}' }, CLOSERS = ')]}';
+const AUTO_BEFORE = /[;:.,=}\])>\s]/;
+function lineStartOf(t, c) { return t.lastIndexOf('\n', c - 1) + 1; }
+function applyKey(st, k, target, assist) {
+  const { text, caret } = st;
+  const next = text[caret] ?? '', prev = text[caret - 1] ?? '';
+  const ls = lineStartOf(text, caret), before = text.slice(ls, caret);
+  const ins = (s, back = 0) => { st.text = text.slice(0, caret) + s + text.slice(caret); st.caret = caret + s.length - back; };
+  const cut = (a, b) => { st.text = text.slice(0, a) + text.slice(b); st.caret = a; };
+  const lineEnd = c => { const i = text.indexOf('\n', c); return i < 0 ? text.length : i; };
+  if (k === 'Backspace') {
+    if (!caret) return;
+    if (assist && ((PAIRS[prev] && PAIRS[prev] === next) || ((prev === '"' || prev === "'") && next === prev))) return cut(caret - 1, caret + 1);
+    if (assist && /^ +$/.test(before)) return cut(caret - (before.length % 4 || 4), caret);
+    return cut(caret - 1, caret);
+  }
+  if (k === 'Delete') { if (caret < text.length) cut(caret, caret + 1); return; }
+  if (k === 'ArrowLeft') { st.caret = Math.max(0, caret - 1); return; }
+  if (k === 'ArrowRight') { st.caret = Math.min(text.length, caret + 1); return; }
+  if (k === 'Home') { st.caret = ls; return; }
+  if (k === 'End') { st.caret = lineEnd(caret); return; }
+  if (k === 'ArrowUp' || k === 'ArrowDown') {
+    const col = caret - ls;
+    if (k === 'ArrowUp') { if (!ls) return; const ps = lineStartOf(text, ls - 1); st.caret = Math.min(ps + col, ls - 1); }
+    else { const e = lineEnd(caret); if (e >= text.length) return; const ne = lineEnd(e + 1); st.caret = Math.min(e + 1 + col, ne); }
+    return;
+  }
+  if (k === 'Tab') return ins('    ');
+  if (k === 'Enter') {
+    const ind = before.match(/^ */)[0].length;
+    if (assist && next === '\n' && target && target[caret] === '\n' && target.startsWith(text.slice(0, caret))) { st.caret = caret + 1; return; }
+    if (!assist) return ins('\n');
+    if (PAIRS[prev] && PAIRS[prev] === next) return ins('\n' + ' '.repeat(ind + 4) + '\n' + ' '.repeat(ind), 1 + ind);
+    const t = before.trimEnd();
+    let n = ind;
+    if (/[:(\[{]$/.test(t)) n = ind + 4;
+    else if (/^(pass|break|continue|raise\b.*|return\b.*)$/.test(t.trim())) n = Math.max(0, ind - 4);
+    return ins('\n' + ' '.repeat(n));
+  }
+  if (k.length !== 1) return;
+  if (!assist) return ins(k);
+  if (CLOSERS.includes(k) && next === k) { st.caret = caret + 1; return; }
+  const okBefore = next === '' || AUTO_BEFORE.test(next);
+  if (PAIRS[k] && okBefore) return ins(k + PAIRS[k], 1);
+  if (k === '"' || k === "'") {
+    if (next === k) { st.caret = caret + 1; return; }
+    const inString = (before.split(k).length - 1) % 2 === 1;
+    const wordBefore = /\w/.test(prev) && !(/[frbuFRBU]/.test(prev) && !/\w/.test(text[caret - 2] ?? ''));
+    if (!inString && prev !== k && !wordBefore && okBefore) return ins(k + k, 1);
+    return ins(k);
+  }
+  ins(k);
+  if (k === ':' && (st.text[st.caret] ?? '\n') === '\n') {
+    const cur = st.text.slice(lineStartOf(st.text, st.caret), st.caret);
+    if (/^\s*(elif\b.*|else|except\b.*|finally)\s*:$/.test(cur)) {
+      const ind = cur.match(/^ */)[0].length, s0 = lineStartOf(st.text, st.caret);
+      const prevLines = st.text.slice(0, Math.max(0, s0 - 1)).split('\n').filter(l => l.trim());
+      const pl = prevLines[prevLines.length - 1] ?? '';
+      if (ind >= 4 && pl.match(/^ */)[0].length === ind) { st.text = st.text.slice(0, s0) + st.text.slice(s0 + 4); st.caret -= 4; }
+    }
+  }
+}
+
 function typer(item, { onNext, onDone } = {}) {
   const T = typeState(), target = item.code;
-  const root = el('div'), stat = el('div', { className: 'stat' }), box = el('div', { className: 'typebox', tabIndex: 0 }), res = el('div');
-  const hint = el('p', { className: 'hint' }, '点一下文本框开始。敲第一个字符时开始计时。Esc 重来。用英文输入法。');
-  const auto = el('label', { className: 'chk' }, '<input type="checkbox"> 自动补缩进'); auto.firstChild.checked = T.auto;
-  auto.firstChild.onchange = () => { T.auto = auto.firstChild.checked; save(); load(); };
-  root.append(stat, box, hint, auto, res);
+  const root = el('div'), stat = el('div', { className: 'stat' }), res = el('div');
+  const ref = el('pre', { className: 'ref' }), box = el('div', { className: 'editor', tabIndex: 0 });
+  const hint = el('p', { className: 'hint' }, '上面是答案，下面是编辑器：点一下编辑器开始，第一次按键开始计时。括号、引号会自动补全，回车自动缩进，和 VS Code 一样；退格可以改错。Esc 重来。用英文输入法。');
+  const assistL = el('label', { className: 'chk' }, '<input type="checkbox"> 编辑器辅助（自动补全括号、自动缩进）'); assistL.firstChild.checked = T.assist;
+  assistL.firstChild.onchange = () => { T.assist = assistL.firstChild.checked; save(); load(); box.focus(); };
+  const refSpans = [...target].map(ch => { const sp = el('span'); sp.textContent = ch; ref.append(sp); return sp; });
+  root.append(stat, el('div', { className: 'pane-l' }, '答案'), ref, el('div', { className: 'pane-l' }, '编辑器'), box, hint, assistL, res);
+  root.st = { text: '', caret: 0 };
   let timerId = null;
   function load() {
-    clearInterval(timerId); res.innerHTML = ''; box.innerHTML = '';
-    const spans = [...target].map(ch => { const sp = el('span', { className: 'ch' + (ch === '\n' ? ' nl' : '') }); sp.textContent = ch === '\n' ? '↵\n' : ch; box.append(sp); return sp; });
-    let typed = [], keys = 0, good = 0, started = 0, done = false;
-    const paint = i => { const t = typed[i]; spans[i].className = 'ch' + (target[i] === '\n' ? ' nl' : '') + (t ? (t.ok ? ' ok' : ' bad') : ''); };
-    const cursor = () => { spans.forEach(sp => sp.classList.remove('cur')); const c = spans[typed.length]; if (c) { c.classList.add('cur'); c.scrollIntoView({ block: 'nearest' }); } };
-    const correctChars = () => typed.filter(t => t.ok && !t.auto).length;
-    const wpm = () => { const min = (Date.now() - started) / 60000; return started && min > 0 ? Math.round(correctChars() / 5 / min) : 0; };
+    clearInterval(timerId); res.innerHTML = '';
+    const st = root.st = { text: '', caret: 0 };
+    let keys = 0, good = 0, started = 0, done = false, lastM = 0;
+    refSpans.forEach((sp, i) => { sp.className = ''; sp.textContent = target[i]; });
+    const mismatch = () => { const n = Math.min(st.caret, target.length); for (let i = 0; i < st.caret; i++) if (st.text[i] !== target[i]) return i; return st.caret; };
+    const secs = () => started ? Math.round((Date.now() - started) / 1000) : 0;
+    const wpm = () => { const min = (Date.now() - started) / 60000; return started && min > 0 ? Math.round(good / 5 / min) : 0; };
     const acc = () => keys ? Math.round(good / keys * 100) : 100;
-    const show = () => { stat.innerHTML = `<div><b>${wpm()}</b>WPM</div><div><b>${acc()}%</b>准确率</div><div><b>${started ? Math.round((Date.now() - started) / 1000) : 0}s</b>用时</div><div><b>${typed.length}/${target.length}</b>进度</div>`; };
-    const push = (c, isAuto) => { const i = typed.length; typed.push({ c, auto: isAuto, ok: c === target[i] }); paint(i); };
+    const show = () => { stat.innerHTML = `<div><b>${wpm()}</b>WPM</div><div><b>${acc()}%</b>准确率</div><div><b>${secs()}s</b>用时</div><div><b>${Math.min(mismatch(), target.length)}/${target.length}</b>进度</div>`; };
+    const draw = () => {
+      const m = mismatch(), bad = m < st.caret;
+      const lo = Math.max(0, Math.min(lastM, m) - 1), hi = Math.min(refSpans.length - 1, Math.max(lastM, m) + 1);
+      for (let i = lo; i <= hi; i++) { const sp = refSpans[i]; sp.className = i < m ? 'd' : i === m ? (bad ? 'err' : 'now') : ''; sp.textContent = (i === m && target[i] === '\n') ? '↵\n' : target[i]; }
+      lastM = m;
+      let idx = 0;
+      box.innerHTML = st.text.split('\n').map(ln => {
+        let s = '';
+        for (let j = 0; j <= ln.length; j++) {
+          if (idx === st.caret) s += '<i class="caret"></i>';
+          if (j < ln.length) s += `<span${idx >= m && idx < st.caret ? ' class="bad"' : ''}>${esc(ln[j])}</span>`;
+          idx++;
+        }
+        return `<div class="ln">${s || '&nbsp;'}</div>`;
+      }).join('');
+      const cur = ref.children[Math.min(m, refSpans.length - 1)]; if (cur) { const r = cur.offsetTop; if (r < ref.scrollTop || r > ref.scrollTop + ref.clientHeight - 30) ref.scrollTop = Math.max(0, r - 40); }
+      const c = box.querySelector('.caret'); if (c && box.scrollHeight > box.clientHeight) c.scrollIntoView({ block: 'nearest' });
+    };
     const finish = () => {
       done = true; clearInterval(timerId); show();
       const w = wpm(), a = acc(), prevBest = T.best[item.id];
       if (a >= 90 && (!prevBest || w > prevBest.wpm)) { T.best[item.id] = { wpm: w, acc: a }; save(); drawNav(); onDone && onDone(); }
-      res.innerHTML = `<div class="card"><h3>${a >= 90 ? '完成' : '准确率不到 90%，再来一次'}</h3><p>${w} WPM · 准确率 ${a}% · ${Math.round((Date.now() - started) / 1000)} 秒${prevBest ? `（上次最好 ${prevBest.wpm} WPM）` : ''}</p></div>`;
+      res.innerHTML = `<div class="card"><h3>${a >= 90 ? '完成' : '准确率不到 90%，再来一次'}</h3><p>${w} WPM · 准确率 ${a}% · ${secs()} 秒${prevBest ? `（上次最好 ${prevBest.wpm} WPM）` : ''}</p></div>`;
       const again = el('button', {}, '再来一次'), row = el('div', { className: 'row' });
       again.onclick = () => { load(); box.focus(); }; row.append(again);
       if (onNext) { const nx = el('button', { className: 'primary' }, '下一题'); nx.onclick = onNext; row.append(nx); }
@@ -182,26 +281,16 @@ function typer(item, { onNext, onDone } = {}) {
       const k = e.key;
       if (k === 'Escape') { e.preventDefault(); load(); box.focus(); return; }
       if (done) return;
-      if (k === 'Tab') { e.preventDefault(); return; }
-      if (k === 'Backspace') {
-        e.preventDefault();
-        if (!typed.length) return;
-        const p = typed.pop(); paint(typed.length);
-        if (p.auto) while (typed.length && typed[typed.length - 1].auto) { typed.pop(); paint(typed.length); }
-        cursor(); show(); return;
-      }
-      const c = k === 'Enter' ? '\n' : (k.length === 1 ? k : null);
-      if (c === null) return;
+      const isNav = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(k);
+      if (!isNav && k !== 'Enter' && k !== 'Tab' && k.length !== 1) return;
       e.preventDefault();
-      if (typed.length >= target.length) return;
-      if (!started) { started = Date.now(); timerId = setInterval(() => root.isConnected ? show() : clearInterval(timerId), 250); }
-      keys++; if (c === target[typed.length]) good++;
-      push(c, false);
-      if (c === '\n' && typed[typed.length - 1].ok && T.auto) while (typed.length < target.length && target[typed.length] === ' ') push(' ', true);
-      cursor(); show();
-      if (typed.length >= target.length) finish();
+      if (!started && !isNav) { started = Date.now(); timerId = setInterval(() => root.isConnected ? show() : clearInterval(timerId), 250); }
+      applyKey(st, k, target, T.assist);
+      if (!isNav) { keys++; if (target.startsWith(st.text.slice(0, st.caret))) good++; }
+      draw(); show();
+      if (st.text === target) finish();
     };
-    show(); cursor();
+    draw(); show();
   }
   load();
   return root;
@@ -353,10 +442,12 @@ function quiz(ch, onPass) {
 }
 
 /* ── 打字题库：纯打字版用，也给首页数题数 ── */
+let _TL = null;
 function typingLevels() {
+  if (_TL) return _TL;
   const strip = h => h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
   const fromProbs = ps => ps.map(p => ({ id: 't-' + p.id, title: p.title, desc: strip(p.task).slice(0, 80), task: p.task, code: cleanCode(p.solution) }));
-  return [
+  return _TL = [
     ['基础语法', TYPE_BASIC.map(x => ({ ...x, code: cleanCode(x.code) }))],
     ['课内题解 · 第 1–3 章', fromProbs(CHAPTERS.slice(0, 3).flatMap(c => c.problems))],
     ['课内题解 · 第 4–6 章', fromProbs(CHAPTERS.slice(3, 6).flatMap(c => c.problems))],
@@ -471,7 +562,7 @@ const pages = {
       holder.innerHTML = ''; holder.append(typer(item, { onNext: () => step(1), onDone: () => { fill(); load2(); } }));
       ex.innerHTML = (item.task ? `<div class="card"><h3>题目</h3>${item.task}</div>` : '') + (explainHTML(item.id) ? `<div class="card">${explainHTML(item.id)}</div>` : '');
       ex.hidden = !T.showEx;
-      holder.querySelector('.typebox').focus();
+      holder.querySelector('.editor').focus();
     }
     // 完成后只刷新“最好成绩”那一行，不重置正在显示的完成卡片
     function load2() { const item = LEVELS[T.level][1][T.idx], b = T.best[item.id]; info.innerHTML = `<b>${esc(item.title)}</b>　${esc(item.desc)}${b ? `　<span class="ok">最好成绩 ${b.wpm} WPM · ${b.acc}%</span>` : ''}`; }
@@ -515,23 +606,67 @@ const pages = {
   },
 };
 
-const ROUTES = [['home', '开始'], 'label:纯打字版（只敲答案）', ['type', '打字练习'], 'label:做题版（知识点 → 练习）', ...CHAPTERS.map((c, i) => [c.id, `${i + 1}. ${c.title}`]), null, ...MOCKS.map(k => [k.id, k.title.split('：')[0]]), null, ['leetcode', 'LeetCode 精选'], 'label:Stripe 面经题库', ...VO_GROUPS.map(g => [g.id, g.title]), ['coverage', '题目覆盖清单'], null, ['theory', '八股速查'], ['cheat', 'Cheatsheet'], ['extra', '延伸题']];
+const ROUTES = [['home', '开始'], 'label:做题版（知识点 → 练习）', ...CHAPTERS.map((c, i) => [c.id, `${i + 1}. ${c.title}`]), null, ...MOCKS.map(k => [k.id, k.title.split('：')[0]]), null, ['leetcode', 'LeetCode 精选'], 'label:Stripe 面经题库', ...VO_GROUPS.map(g => [g.id, g.title]), ['coverage', '题目覆盖清单'], null, ['theory', '八股速查'], ['cheat', 'Cheatsheet'], ['extra', '延伸题']];
 const current = () => location.hash.slice(1) || 'home';
 function drawNav() {
-  $('#nav').innerHTML = '<b>Python → Stripe</b>' + ROUTES.map(r => {
-    if (!r) return '<hr>';
-    if (typeof r === 'string') return `<small class="lbl">${r.slice(6)}</small>`;
-    const set = CHAPTERS.find(c => c.id === r[0])?.problems || MOCKS.find(k => k.id === r[0])?.parts || VO_GROUPS.find(g => g.id === r[0])?.problems || (r[0] === 'leetcode' ? LC_GROUPS.flatMap(g => g.problems) : null);
-    return `<a href="#${r[0]}" class="${current() === r[0] ? 'on' : ''}">${r[1]}${set ? `<span>${set.filter(p => S.passed[p.id]).length}/${set.length}</span>` : ''}</a>`;
-  }).join('');
+  const nav = $('#nav'), top = nav.scrollTop;
+  if (current() === 'type') {
+    const T = typeState(), L = typingLevels();
+    nav.innerHTML = '<b>Python → Stripe</b><a href="#home">开始</a><small class="lbl">纯打字版（只敲答案）</small>' + L.map(([n, items], i) => {
+      const on = i === (T.level || 0), done = items.filter(x => T.best[x.id]).length;
+      return `<a href="#type" data-lv="${i}" class="${on ? 'on' : ''}">${i + 1}. ${esc(n)}<span>${done}/${items.length}</span></a>` +
+        (on ? items.map((x, k) => `<a href="#type" data-lv="${i}" data-it="${k}" class="it ${k === T.idx ? 'on2' : ''}">${T.best[x.id] ? '✓ ' : ''}${esc(x.title)}</a>`).join('') : '');
+    }).join('');
+  } else {
+    nav.innerHTML = '<b>Python → Stripe</b>' + ROUTES.map(r => {
+      if (!r) return '<hr>';
+      if (typeof r === 'string') return `<small class="lbl">${r.slice(6)}</small>`;
+      const set = CHAPTERS.find(c => c.id === r[0])?.problems || MOCKS.find(k => k.id === r[0])?.parts || VO_GROUPS.find(g => g.id === r[0])?.problems || (r[0] === 'leetcode' ? LC_GROUPS.flatMap(g => g.problems) : null);
+      return `<a href="#${r[0]}" class="${current() === r[0] ? 'on' : ''}">${r[1]}${set ? `<span>${set.filter(p => S.passed[p.id]).length}/${set.length}</span>` : ''}</a>`;
+    }).join('');
+  }
+  nav.scrollTop = top;
 }
+$('#nav').addEventListener('click', e => {
+  const a = e.target.closest('a[data-lv]'); if (!a) return;
+  e.preventDefault(); const T = typeState(); T.level = +a.dataset.lv; T.idx = +(a.dataset.it || 0); save(); render();
+});
+
+/* ── 右上角：三个版本切换 ── */
+function routeOf(id) {
+  id = id.replace(/^t-/, '');
+  const ch = CHAPTERS.find(c => c.problems.some(p => p.id === id)); if (ch) return ch.id;
+  const mk = MOCKS.find(k => k.parts.some(p => p.id === id)); if (mk) return mk.id;
+  if (LC_GROUPS.some(g => g.problems.some(p => p.id === id))) return 'leetcode';
+  return VO_GROUPS.find(g => g.problems.some(p => p.id === id))?.id || 'ch1';
+}
+function drawVer() {
+  const mode = current() === 'type' ? 'type' : (S.pmode === 'type' ? 'study-type' : 'study-write');
+  const box = $('#ver'); box.innerHTML = '';
+  [['type', '纯打字'], ['study-type', '做题 · 打字'], ['study-write', '做题 · 自己写']].forEach(([k, t]) => {
+    const b = el('button', { className: k === mode ? 'on' : '' }, t); b.onclick = () => switchVer(k); box.append(b);
+  });
+}
+function switchVer(k) {
+  const here = current(), T = typeState();
+  if (k === 'type') {
+    if (here === 'type') return;
+    const L = typingLevels();
+    outer: for (let lv = 0; lv < L.length; lv++) for (let i = 0; i < L[lv][1].length; i++) if (routeOf(L[lv][1][i].id) === here) { T.level = lv; T.idx = i; break outer; }
+    save(); location.hash = '#type';
+  } else {
+    S.pmode = k === 'study-type' ? 'type' : 'write'; save();
+    if (here === 'type') location.hash = '#' + routeOf(typingLevels()[T.level][1][T.idx].id); else render();
+  }
+}
+
 function render() {
   clearInterval(timer);
   const id = current(), m = el('main', { id: 'main' });
   $('#main').replaceWith(m);
   const ch = CHAPTERS.find(c => c.id === id), mk = MOCKS.find(k => k.id === id), vg = VO_GROUPS.find(g => g.id === id);
   if (ch) pages.chapter(m, ch); else if (mk) pages.mock(m, mk); else if (vg) pages.vogroup(m, vg); else (pages[id] || pages.home)(m);
-  drawNav(); scrollTo(0, 0);
+  drawNav(); drawVer(); scrollTo(0, 0);
 }
 addEventListener('hashchange', render);
 render();
