@@ -40,7 +40,7 @@ steps: [
 [X2`            continue`, X2`见过就整条忽略。`],
 [X2`        seen.add(rid)`, X2`没见过，先登记。`],
 [X2`        out[who] = out.get(who, 0) + amt`, X2`再按人累加。`]],
-trap: X2`Stripe 的 API 真有 idempotency key，面试时说一句很加分。` },
+trap: X2`支付类 API 真有 idempotency key，面试时说一句很加分。` },
 
 p5c: { intro: X2`多币种账本。字典里套字典：<code>bal[用户][币种]</code>。余额不够的转账整笔不做。`,
 steps: [

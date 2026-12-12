@@ -16,7 +16,7 @@ sections: [
 ['贴了标签的盒子', R`<p>变量就是一个<b>贴了名字的盒子</b>。<code>amount = 500</code> 读作“把 500 放进叫 amount 的盒子”。等号不是数学里的相等，是“放进去”。</p><pre>amount = 500
 amount = amount + 200   # 先取出 500，加 200，放回去 → 700</pre>`],
 ['盒子里装的东西有种类', R`<p>四种最常见：</p><ul><li><code>int</code> 整数：<code>700</code></li><li><code>float</code> 小数：<code>7.5</code></li><li><code>str</code> 文字：<code>"usd"</code></li><li><code>bool</code> 对错：<code>True</code> / <code>False</code></li></ul><p>文字 <code>"700"</code> 和数字 <code>700</code> 不是一回事。用 <code>int("700")</code> 把文字变成数字，用 <code>str(700)</code> 反过来。</p>`],
-['钱不能用小数', R`<p>电脑存小数有误差：<code>0.1 + 0.2</code> 得到 <code>0.30000000000000004</code>。Stripe 做支付，所以金额用<b>整数的“分”</b>：7 美元 = <code>700</code>。要拆成元和分时：</p><pre>cents = 705
+['钱不能用小数', R`<p>电脑存小数有误差：<code>0.1 + 0.2</code> 得到 <code>0.30000000000000004</code>。做支付的公司，所以金额用<b>整数的“分”</b>：7 美元 = <code>700</code>。要拆成元和分时：</p><pre>cents = 705
 cents // 100   # 7   整除：有几个整的 100
 cents % 100    # 5   取余：剩下多少</pre>`],
 ['把变量塞进句子', R`<p>字符串前面加 <code>f</code>，大括号里就能放变量。<code>:02d</code> 表示“补零到两位”。</p><pre>name = "Jane"
@@ -359,7 +359,7 @@ R`def merge(intervals):
 ]},
 // ───────────────────────── 5
 {
-id: 'ch5', title: '字典和集合', sprint: '“按谁分组统计” = 字典。这是 Stripe 题的主力工具。',
+id: 'ch5', title: '字典和集合', sprint: '“按谁分组统计” = 字典。这是面试题的主力工具。',
 goal: '用名字直接找到东西。',
 sections: [
 ['字典是带名牌的储物柜', R`<p>列表按编号找，字典按<b>名字（key）</b>找，而且一下就找到，不用挨个翻。</p><pre>bal = {"alice": 500}
@@ -421,7 +421,7 @@ R`def charge(requests):
         out[who] = out.get(who, 0) + amt
     return out
 `,
-'“幂等”就是同一个操作做几次和做一次结果一样。Stripe API 真的有 idempotency key，面试时提一句很加分。',
+'“幂等”就是同一个操作做几次和做一次结果一样。支付类 API 真的有 idempotency key，面试时提一句很加分。',
 [['同 id 但金额不同要报错。', 'seen 换成字典 {id: (用户, 金额)}。'], ['id 24 小时后过期。', '字典里存时间戳，超时视为新请求。']]),
 Q('p5c', '难', '多币种账本',
 '<p>输入 <code>[(from, to, 币种, 金额), ...]</code> 表示转账。from 为 None 表示充值。余额不够的转账整笔忽略。返回 <code>{用户: {币种: 余额}}</code>。</p>',

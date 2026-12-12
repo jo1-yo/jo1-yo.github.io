@@ -175,7 +175,7 @@ R`class Ledger:
         self.responses[request_id] = result
         return result
 `,
-'这就是 Stripe 的 Idempotency-Key：用唯一 id 记下第一次的结果，重复请求直接返回它，绝不重复执行副作用。注意“先查再做再存”的顺序。bug 2 是边界（<= 与 <）。时间 O(1)。',
+'这就是支付 API 里的 Idempotency-Key：用唯一 id 记下第一次的结果，重复请求直接返回它，绝不重复执行副作用。注意“先查再做再存”的顺序。bug 2 是边界（<= 与 <）。时间 O(1)。',
 [['同一个 request_id 但参数变了（金额不同）应该报错。', '多存一份请求参数，重复时对比，不一致就返回 {"status": "error"}。'], ['幂等记录要过期（比如只保留 24 小时）。', '存 (结果, 时间戳)，查之前先清理过期的。']]),
 
 VQ('ve4', '中', 'Bug Squash：Webhook 投递总说成功了',
@@ -318,7 +318,7 @@ R`def all_roles(role, parents, seen=None):
 [['返回按“距离”排序：自己第一，直接父角色其次……', '改成 BFS（队列），记录层数。'], ['检测环：有环时抛 ValueError 而不是忽略。', '用“当前递归路径”集合，进入时加入，退出时移除，发现重复就抛错。']]),
 
 VQ('ve7', '中', 'Integration：分页拉取全部数据并重试限流',
-'<p><b>Integration 轮</b>：读文档调 API。这里不联网，用传进来的假函数 <code>fetch_page(cursor)</code> 模拟 API。它返回字典 <code>{"data": [条目...], "has_more": True/False, "next_cursor": "下一页的游标"}</code>（Stripe 的 starting_after 风格：每页最多 100 条，测试里用小页）。第一页的 <code>cursor</code> 传 <code>None</code>，之后传上一页返回的 <code>next_cursor</code>。</p>' +
+'<p><b>Integration 轮</b>：读文档调 API。这里不联网，用传进来的假函数 <code>fetch_page(cursor)</code> 模拟 API。它返回字典 <code>{"data": [条目...], "has_more": True/False, "next_cursor": "下一页的游标"}</code>（starting_after 风格：每页最多 100 条，测试里用小页）。第一页的 <code>cursor</code> 传 <code>None</code>，之后传上一页返回的 <code>next_cursor</code>。</p>' +
 '<p>写 <code>sync_all(fetch_page, max_attempts=3)</code>：拉完所有页，按顺序返回所有条目的列表。要求：</p>' +
 '<ul><li><code>has_more</code> 为 <code>False</code> 时停止。</li><li>遇到限流（HTTP 429）时 <code>fetch_page</code> 会抛 <code>RateLimitError</code>。<b>每一页</b>最多尝试 <code>max_attempts</code> 次（含第一次），次数用完仍然限流，就把这个异常原样抛出。</li><li>别的异常（比如 <code>ValueError</code>）不要重试，直接抛出。</li><li>不要真的 sleep（真实代码里这里要等待并指数退避，面试时口头说明即可）。</li></ul>' +
 '<p><code>RateLimitError</code> 已经在测试环境里定义好了，你的代码里直接用这个名字就行（不用 import，也不用自己定义）。</p>' +

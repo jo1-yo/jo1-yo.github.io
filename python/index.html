@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Python → Stripe 面试</title>
+<title>Python</title>
 <style>
 :root{--bg:#f5f5f7;--card:#fff;--ink:#1d1d1f;--sub:#6e6e73;--line:#e3e3e8;--blue:#0071e3;--green:#1a7f37;--red:#c9302c;--code:#f2f2f5}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif}
 nav{position:fixed;inset:0 auto 0 0;width:230px;padding:22px 14px;overflow:auto;background:rgba(255,255,255,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-right:1px solid var(--line)}
-nav b{display:block;padding:0 10px 12px}
+nav b{display:block;padding:0 10px 14px;font-size:15px}nav b a{padding:0;color:var(--ink);font-weight:600;display:inline}nav b a:hover{color:var(--blue)}
 nav a{display:flex;justify-content:space-between;padding:6px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px}
-nav a.on{background:var(--ink);color:#fff}
+nav a.on{background:rgba(0,0,0,.06);font-weight:600}
 nav a span{opacity:.55;font-size:12px}
 nav hr{border:0;border-top:1px solid var(--line);margin:10px}
 main{margin-left:230px;padding:40px 24px 120px;max-width:1070px}
@@ -20,7 +20,7 @@ h1{font-size:34px;letter-spacing:-.02em;margin:0 0 6px}
 h2{font-size:22px;margin:44px 0 12px}
 h3{font-size:17px;margin:0 0 8px}
 .sub{color:var(--sub)}
-.card{background:var(--card);border-radius:16px;padding:22px 24px;margin:14px 0;border:1px solid var(--line)}
+.card{background:var(--card);border-radius:18px;padding:22px 26px;margin:14px 0;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 .5px rgba(0,0,0,.06)}
 pre,code,textarea{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px}
 code{background:var(--code);padding:1px 5px;border-radius:5px}
 pre{background:var(--code);padding:12px 14px;border-radius:10px;overflow:auto;line-height:1.55}
@@ -74,11 +74,25 @@ table.cov{width:100%;border-collapse:collapse;font-size:14px}table.cov td{paddin
 .editor .ln::before{content:counter(ln);position:absolute;left:0;width:38px;text-align:right;color:#b4b4bc}
 .editor .bad{color:var(--red);background:#fdecea;border-radius:3px}
 .caret{display:inline-block;width:2px;height:1.25em;background:var(--blue);vertical-align:text-bottom;margin-right:-2px;animation:blink 1s steps(2) infinite}.editor:not(:focus) .caret{animation:none;opacity:.35}
-#ver{position:fixed;top:12px;right:20px;z-index:30;display:flex;gap:2px;padding:3px;background:rgba(255,255,255,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:980px}
-#ver button{border:0;background:transparent;padding:4px 14px;font-size:13px}#ver button.on{background:var(--ink);color:#fff}
-nav a.it{padding:3px 10px 3px 24px;font-size:13px;color:var(--sub);display:block}nav a.it.on2{color:var(--ink);font-weight:600}
+#ver{position:fixed;top:14px;right:22px;z-index:30;display:flex;gap:2px;padding:3px;background:rgba(232,232,237,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:980px}
+#ver button{border:0;background:transparent;padding:4px 14px;font-size:13px}#ver button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}#ver button{color:var(--sub)}#ver button.on{color:var(--ink)}
+nav a.it{padding:3px 10px 3px 24px;font-size:13px;color:var(--sub);display:block}nav a.it.on2{color:var(--blue);font-weight:600}nav a.it.on2.on{background:none}
 @media(max-width:760px){#ver{position:static;margin:8px;justify-content:center}.two{grid-template-columns:1fr}nav .lbl{display:none}nav{position:static;width:auto;display:flex;overflow-x:auto;padding:8px;gap:4px;border-right:0}nav a{white-space:nowrap;gap:6px}nav b,nav hr{display:none}main{margin:0;padding:20px 14px 80px}.viz{grid-template-columns:1fr}h1{font-size:27px}}
 @media print{nav,button{display:none}main{margin:0;padding:0}.card{break-inside:avoid;padding:8px 12px;margin:6px 0}body{background:#fff;font-size:12px}pre{font-size:10px}}
+
+.cover-on nav,.cover-on #ver{display:none}.cover-on main{margin:0 auto;max-width:900px;padding:14vh 24px 80px}
+.cover h1{font-size:56px;letter-spacing:-.035em;font-weight:700;margin:0}.cover .lead{font-size:21px;color:var(--sub);margin:4px 0 40px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.three .card{margin:0;padding:26px 24px 30px;transition:transform .25s,box-shadow .25s}
+.three .card:hover{transform:translateY(-3px);box-shadow:0 12px 32px rgba(0,0,0,.09),0 0 0 .5px rgba(0,0,0,.06)}
+.three i{font-style:normal;display:inline-flex;width:28px;height:28px;border-radius:50%;background:var(--bg);color:var(--sub);font-size:13px;align-items:center;justify-content:center;margin-bottom:56px}
+.three h3{font-size:21px;letter-spacing:-.01em;margin:0 0 6px}.three p{font-size:14px;line-height:1.5}
+.links{display:flex;flex-wrap:wrap;gap:6px 22px;margin:44px 0 0}.links a{text-decoration:none;font-size:15px}.links a:hover{text-decoration:underline}
+.cover .order{color:var(--sub);font-size:13px;margin-top:28px}
+.warn.tip{color:var(--blue)}.warn{min-height:1.4em}
+.editor{border:0!important;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 .5px rgba(0,0,0,.08);border-radius:16px!important;padding:16px 20px 16px 0!important;font-size:16px!important}
+.editor:focus{box-shadow:0 0 0 4px rgba(0,113,227,.16),0 0 0 1px var(--blue)!important}
+h1{font-weight:700;letter-spacing:-.03em}
+@media(max-width:760px){.three{grid-template-columns:1fr}.three i{margin-bottom:14px}.cover h1{font-size:40px}.cover-on main{padding-top:48px}}
 </style>
 </head>
 <body>
@@ -162,8 +176,7 @@ function explainHTML(id) {
   return `<h3>解析：先看懂，再敲</h3><p>${e.intro}</p>${e.steps.map(([c, say], i) => `<div class="step"><span class="n">${i + 1}</span><div><pre>${esc(c)}</pre><p>${say}</p></div></div>`).join('')}${e.trap ? `<p class="trap"><b>容易错：</b>${e.trap}</p>` : ''}`;
 }
 
-// 编辑器规则，照 VS Code 的 Python 默认行为：括号和引号自动补全、敲右括号直接跳过去、回车自动缩进、
-// 冒号后缩进、return/pass 后回退一级、在行首空白里退格一次退一级、else/elif/except 敲完冒号自动对齐。
+// 编辑器规则：括号和引号自动补全、敲右括号直接跳过去、在行首空白里退格一次退一级。缩进不自动加，要自己按 Tab（4 格）。
 const PAIRS = { '(': ')', '[': ']', '{': '}' }, CLOSERS = ')]}';
 const AUTO_BEFORE = /[;:.,=}\])>\s]/;
 function lineStartOf(t, c) { return t.lastIndexOf('\n', c - 1) + 1; }
@@ -193,15 +206,8 @@ function applyKey(st, k, target, assist) {
   }
   if (k === 'Tab') return ins('    ');
   if (k === 'Enter') {
-    const ind = before.match(/^ */)[0].length;
     if (assist && next === '\n' && target && target[caret] === '\n' && target.startsWith(text.slice(0, caret))) { st.caret = caret + 1; return; }
-    if (!assist) return ins('\n');
-    if (PAIRS[prev] && PAIRS[prev] === next) return ins('\n' + ' '.repeat(ind + 4) + '\n' + ' '.repeat(ind), 1 + ind);
-    const t = before.trimEnd();
-    let n = ind;
-    if (/[:(\[{]$/.test(t)) n = ind + 4;
-    else if (/^(pass|break|continue|raise\b.*|return\b.*)$/.test(t.trim())) n = Math.max(0, ind - 4);
-    return ins('\n' + ' '.repeat(n));
+    return ins('\n');
   }
   if (k.length !== 1) return;
   if (!assist) return ins(k);
@@ -216,23 +222,14 @@ function applyKey(st, k, target, assist) {
     return ins(k);
   }
   ins(k);
-  if (k === ':' && (st.text[st.caret] ?? '\n') === '\n') {
-    const cur = st.text.slice(lineStartOf(st.text, st.caret), st.caret);
-    if (/^\s*(elif\b.*|else|except\b.*|finally)\s*:$/.test(cur)) {
-      const ind = cur.match(/^ */)[0].length, s0 = lineStartOf(st.text, st.caret);
-      const prevLines = st.text.slice(0, Math.max(0, s0 - 1)).split('\n').filter(l => l.trim());
-      const pl = prevLines[prevLines.length - 1] ?? '';
-      if (ind >= 4 && pl.match(/^ */)[0].length === ind) { st.text = st.text.slice(0, s0) + st.text.slice(s0 + 4); st.caret -= 4; }
-    }
-  }
 }
 
 function typer(item, { onNext, onDone } = {}) {
   const T = typeState(), target = item.code;
   const root = el('div'), stat = el('div', { className: 'stat' }), res = el('div');
   const box = el('div', { className: 'editor', tabIndex: 0 }), warn = el('p', { className: 'warn' });
-  const hint = el('p', { className: 'hint' }, '点一下编辑器开始。灰字是要敲的内容，括号、引号会自动补全，回车自动缩进，和 VS Code 一样。退格改错，Esc 重来，用英文输入法。');
-  const assistL = el('label', { className: 'chk' }, '<input type="checkbox"> 编辑器辅助（自动补全括号、自动缩进）'); assistL.firstChild.checked = T.assist;
+  const hint = el('p', { className: 'hint' }, '点一下编辑器开始。灰字是要敲的内容。括号、引号会自动补全；缩进要自己按 Tab。退格改错，Esc 重来，用英文输入法。');
+  const assistL = el('label', { className: 'chk' }, '<input type="checkbox"> 自动补全括号和引号'); assistL.firstChild.checked = T.assist;
   assistL.firstChild.onchange = () => { T.assist = assistL.firstChild.checked; save(); load(); box.focus(); };
 
   root.append(stat, box, warn, hint, assistL, res);
@@ -286,7 +283,11 @@ function typer(item, { onNext, onDone } = {}) {
         flush();
         return `<div class="ln">${h || '&nbsp;'}</div>`;
       }).join('');
-      warn.textContent = bad ? `第 ${m + 1} 个字符不对，应该是 ${target[m] === '\n' ? '回车' : target[m] === ' ' ? '空格' : '“' + target[m] + '”'}。按退格回到红字之前。` : '';
+      const cur = st.text.slice(lineStartOf(st.text, st.caret), st.caret);
+      let tip = '';
+      if (!bad && target[st.caret] === ' ' && /^ *$/.test(cur)) { const ti = target.slice(lineStartOf(target, st.caret)).match(/^ */)[0].length, need = ti - cur.length; tip = need >= 4 ? '这里要缩进：按 Tab（一次 4 格）' : `再按 ${need} 个空格`; }
+      warn.className = 'warn' + (tip ? ' tip' : '');
+      warn.textContent = tip || (bad ? `第 ${m + 1} 个字符不对，应该是 ${target[m] === '\n' ? '回车' : target[m] === ' ' ? '空格' : '“' + target[m] + '”'}。按退格回到红字之前。` : '');
       const c = box.querySelector('.caret'); if (c) c.scrollIntoView({ block: 'nearest' });
     };
     const finish = () => {
@@ -428,7 +429,7 @@ function exportButton(title, problems) {
   const wrap = el('div', { className: 'card' }, '<h3>让 ChatGPT 打分</h3><p class="sub">复制你写的代码和评分标准，粘贴给 ChatGPT 或 Claude。</p>');
   const b = el('button', { className: 'primary' }, '复制我的解答'), box = el('textarea', { rows: 8, hidden: true, readOnly: true });
   b.onclick = async () => {
-    const text = `你是 Stripe 面试官。我是 Python 初学者。请给下面每道题打分（100 分：正确性 40、边界情况 20、可读性 25、能否讲清楚 15），指出最该改的一处，给出改后的代码，再针对我的弱点出一道小题。\n\n# ${title}\n\n` +
+    const text = `你是面试官。我是 Python 初学者。请给下面每道题打分（100 分：正确性 40、边界情况 20、可读性 25、能否讲清楚 15），指出最该改的一处，给出改后的代码，再针对我的弱点出一道小题。\n\n# ${title}\n\n` +
       problems.map(p => `## ${p.title}\n题目：${p.task.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<')}\n测试结果：${S.result[p.id] || '没运行'}\n我的代码：\n\`\`\`python\n${S.code[p.id] ?? '（没写）'}\n\`\`\``).join('\n\n');
     box.value = text; box.hidden = false;
     try { await navigator.clipboard.writeText(text); b.textContent = '已复制'; } catch (e) { box.select(); b.textContent = '请手动复制下面的内容'; }
@@ -485,14 +486,15 @@ function typingLevels() {
 const pages = {
   home(m) {
     const nType = typingLevels().reduce((n, l) => n + l[1].length, 0), nVo = VO_GROUPS.reduce((n, g) => n + g.problems.length, 0);
-    m.innerHTML = `<h1>从零到 Stripe 面试</h1>
-    <div class="two"><a class="card pick" href="#type"><h3>纯打字版</h3><p>只给答案，直接敲。${nType} 题。</p></a>
-    <a class="card pick" href="#ch1"><h3>做题版</h3><p>知识点 → 练习（自己写 / 打字）。含 ${nVo} 道面经题。</p></a></div>
-    <h2>做题版路线</h2><div class="card">
-    <table>${CHAPTERS.map((c, i) => `<tr><td><a href="#${c.id}">${i + 1}. ${c.title}</a></td><td>${esc(c.sprint)}</td><td class="sub">${c.problems[1].title}</td></tr>`).join('')}</table>
-    <p>之后：<a href="#mock1">模拟考</a> → <a href="#leetcode">LeetCode</a> → <a href="#${VO_GROUPS[0].id}">面经题库</a> → <a href="#coverage">覆盖清单</a></p></div>
-    <h2>面试时按这个顺序说话</h2><div class="card"><ol><li>用自己的话复述题目</li><li>问边界：空输入？重复？格式错误？</li><li>说思路，再动手</li><li>写完用例子走一遍</li><li>主动说还能怎么改进</li></ol></div>
-    <p class="sub">面试形式来自第三方面经，不是 Stripe 官方说法，以 recruiter 邮件为准。</p>`;
+    m.innerHTML = `<div class="cover"><h1>Python</h1><p class="lead">选一种方式开始。</p>
+    <div class="three">
+      <a class="card pick" href="#type" data-go="type"><i>1</i><h3>纯打字</h3><p>只给答案，直接敲。${nType} 题。</p></a>
+      <a class="card pick" href="#ch1" data-go="study-type"><i>2</i><h3>做题 · 打字</h3><p>先学知识点，再照解答敲。</p></a>
+      <a class="card pick" href="#ch1" data-go="study-write"><i>3</i><h3>做题 · 自己写</h3><p>先学知识点，再自己写，跑测试。</p></a>
+    </div>
+    <div class="links"><a href="#mock1">模拟考</a><a href="#leetcode">LeetCode</a><a href="#${VO_GROUPS[0].id}">面经题库 ${nVo}</a><a href="#coverage">覆盖清单</a><a href="#theory">八股速查</a><a href="#cheat">Cheatsheet</a><a href="#extra">延伸题</a></div>
+    <p class="order">面试时的顺序：复述题目 → 问边界 → 说思路 → 写完走一遍例子 → 说怎么改进。</p></div>`;
+    m.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => { const g = a.dataset.go; if (g === 'study-type') S.pmode = 'type'; else if (g === 'study-write') S.pmode = 'write'; save(); }));
   },
   chapter(m, ch) {
     m.innerHTML = `<h1>${ch.title}</h1><p class="sub">${ch.goal}</p><h2>1. 讲解</h2>`;
@@ -596,7 +598,7 @@ const pages = {
     g.points.forEach(([t, h]) => m.append(el('div', { className: 'card' }, `<h3>${t}</h3><p>${h}</p>`)));
     m.append(el('h2', {}, '2. 方法论：' + g.method.name), el('div', { className: 'card' }, `<ol>${g.method.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol><pre>${esc(g.method.template)}</pre>`));
     m.append(el('h2', {}, '3. 练习（易 → 难）'), practice(g.problems), exportButton(g.title, g.problems));
-    m.append(el('p', { className: 'sub' }, '题目来自网上的面经报告，不是 Stripe 官方题库。没公开的规则我补过，以你拿到的真题为准。'));
+    m.append(el('p', { className: 'sub' }, '题目来自网上的面经报告，不是官方题库。没公开的规则我补过，以你拿到的真题为准。'));
     const i = VO_GROUPS.indexOf(g), nxt = VO_GROUPS[i + 1];
     m.append(el('p', {}, nxt ? `<a href="#${nxt.id}">下一组：${nxt.title} →</a>` : '<a href="#coverage">看题目覆盖清单 →</a>'));
   },
@@ -609,7 +611,7 @@ const pages = {
     m.append(t);
   },
   leetcode(m) {
-    m.innerHTML = `<h1>LeetCode 精选</h1><p class="sub">19 道，只选和 Stripe 风格接近的：哈希表、滑动窗口、栈、区间、设计类。</p>`;
+    m.innerHTML = `<h1>LeetCode 精选</h1><p class="sub">19 道，只选和面试风格接近的：哈希表、滑动窗口、栈、区间、设计类。</p>`;
     const all = [];
     LC_GROUPS.forEach(g => {
       m.append(el('h2', {}, g.title), el('p', { className: 'sub' }, g.why),
@@ -629,19 +631,19 @@ const pages = {
   },
 };
 
-const ROUTES = [['home', '开始'], 'label:做题版（知识点 → 练习）', ...CHAPTERS.map((c, i) => [c.id, `${i + 1}. ${c.title}`]), null, ...MOCKS.map(k => [k.id, k.title.split('：')[0]]), null, ['leetcode', 'LeetCode 精选'], 'label:Stripe 面经题库', ...VO_GROUPS.map(g => [g.id, g.title]), ['coverage', '题目覆盖清单'], null, ['theory', '八股速查'], ['cheat', 'Cheatsheet'], ['extra', '延伸题']];
+const ROUTES = ['label:做题版', ...CHAPTERS.map((c, i) => [c.id, `${i + 1}. ${c.title}`]), null, ...MOCKS.map(k => [k.id, k.title.split('：')[0]]), null, ['leetcode', 'LeetCode 精选'], 'label:面经题库', ...VO_GROUPS.map(g => [g.id, g.title]), ['coverage', '题目覆盖清单'], null, ['theory', '八股速查'], ['cheat', 'Cheatsheet'], ['extra', '延伸题']];
 const current = () => location.hash.slice(1) || 'home';
 function drawNav() {
   const nav = $('#nav'), top = nav.scrollTop;
   if (current() === 'type') {
     const T = typeState(), L = typingLevels();
-    nav.innerHTML = '<b>Python → Stripe</b><a href="#home">开始</a><small class="lbl">纯打字版（只敲答案）</small>' + L.map(([n, items], i) => {
+    nav.innerHTML = '<b><a href="#home">‹ Python</a></b><small class="lbl">纯打字</small>' + L.map(([n, items], i) => {
       const on = i === (T.level || 0), done = items.filter(x => T.best[x.id]).length;
       return `<a href="#type" data-lv="${i}" class="${on ? 'on' : ''}">${i + 1}. ${esc(n)}<span>${done}/${items.length}</span></a>` +
         (on ? items.map((x, k) => `<a href="#type" data-lv="${i}" data-it="${k}" class="it ${k === T.idx ? 'on2' : ''}">${T.best[x.id] ? '✓ ' : ''}${esc(x.title)}</a>`).join('') : '');
     }).join('');
   } else {
-    nav.innerHTML = '<b>Python → Stripe</b>' + ROUTES.map(r => {
+    nav.innerHTML = '<b><a href="#home">‹ Python</a></b>' + ROUTES.map(r => {
       if (!r) return '<hr>';
       if (typeof r === 'string') return `<small class="lbl">${r.slice(6)}</small>`;
       const set = CHAPTERS.find(c => c.id === r[0])?.problems || MOCKS.find(k => k.id === r[0])?.parts || VO_GROUPS.find(g => g.id === r[0])?.problems || (r[0] === 'leetcode' ? LC_GROUPS.flatMap(g => g.problems) : null);
@@ -689,6 +691,7 @@ function render() {
   $('#main').replaceWith(m);
   const ch = CHAPTERS.find(c => c.id === id), mk = MOCKS.find(k => k.id === id), vg = VO_GROUPS.find(g => g.id === id);
   if (ch) pages.chapter(m, ch); else if (mk) pages.mock(m, mk); else if (vg) pages.vogroup(m, vg); else (pages[id] || pages.home)(m);
+  document.body.classList.toggle('cover-on', id === 'home' || !(ch || mk || vg || pages[id]));
   drawNav(); drawVer(); scrollTo(0, 0);
 }
 addEventListener('hashchange', render);

@@ -283,7 +283,7 @@ T('if __name__ == "__main__" 为什么要写？', '了解', R2`直接运行文�
 T('循环导入怎么回事？', '了解', R2`A 导 B，B 又导 A，B 拿到的是“还没执行完”的 A，读不到后面才定义的名字。解决：把共用的东西抽到第三个模块，或把 import 挪进函数里。`),
 T('为什么要虚拟环境？', '了解', R2`不同项目依赖的库版本不同，装在一起会互相覆盖。虚拟环境各自一份；再用依赖清单加锁定文件，换台机器能装出一样的。<code>pip freeze</code> 只是当下快照。`),
 T('类型注解会在运行时检查吗？Optional 是什么意思？', '了解', R2`不会。注解给人和静态检查器看。<code>Optional[T]</code> 就是 <code>T | None</code>，表示值可以是 None，不代表参数可以不传（那要给默认值）。`),
-T('dict、TypedDict、dataclass、Pydantic 怎么选？', '了解', R2`都是“装数据”，区别在是否在运行时检查。内部可信数据用 dict / dataclass；<b>外部输入</b>（用户或 API 传来的）要在入口真的校验，用 Pydantic 这类。Stripe 的 Integration 题里读 JSON 就是这个场景。`),
+T('dict、TypedDict、dataclass、Pydantic 怎么选？', '了解', R2`都是“装数据”，区别在是否在运行时检查。内部可信数据用 dict / dataclass；<b>外部输入</b>（用户或 API 传来的）要在入口真的校验，用 Pydantic 这类。Integration 题里读 JSON 就是这个场景。`),
 T('functools.lru_cache 的原理和坑？', '必会', R2`按参数（必须可哈希）缓存结果，满了淘汰最久没用的。适合重复调用的纯函数。坑：缓存会留住参数里的大对象（包括方法里的 self）；返回的可变对象被调用者改了，后面命中的就是改过的；结果依赖时间或数据库就会过期，它没有过期时间。`,
 R2`from functools import lru_cache
 calls = 0

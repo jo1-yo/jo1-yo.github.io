@@ -61,19 +61,19 @@ globalThis.VO_PROBS['vo-0'] = TYPE_VO.map(v => {
 
 // 分组：标题、一句话说明、知识点（先看这个）、方法论（也会进 Cheatsheet）
 globalThis.VO_META = [
-{ id: 'vo-0', title: 'Stripe OA 真题（你贴的 6 题）', why: '这 6 题来自 voprep 上的 Stripe 真题报告。一道题分好几问，后一问在前一问的代码上加功能。',
+{ id: 'vo-0', title: 'OA 真题（你贴的 6 题）', why: '这 6 题来自 voprep 上的真题报告。一道题分好几问，后一问在前一问的代码上加功能。',
   points: [
     ['OA 长题怎么读', '先把所有问都读完，再写第一问。把代码写成小函数（比如“这条规则命中了吗”），后面几问才好加东西，而不是推倒重写。'],
     ['输入基本都是字符串', 'CSV 文本、"a,b,c" 这样的行。套路：split 成字段 → strip 空格 → int 转数字。读 CSV 用 csv.DictReader(io.StringIO(text))。'],
     ['先命中先生效', '规则列表按顺序检查：循环里一命中就 return，循环外写默认值。']],
   method: { name: 'OA 多问长题', steps: ['读完所有问，圈出每一问新增的规则', '输入先清洗成干净的数据结构（字典、元组列表）', '每个规则写成一个小函数', '用题面例子手算一遍，再写代码对照', '每问写完先跑通，再进下一问'], template: 'def parse(line):\n    ...\n\ndef rule_a(item): ...\ndef rule_b(item): ...\n\ndef solve(inputs):\n    items = [parse(x) for x in inputs]\n    for item in items:\n        ...' } },
-{ id: 'vo-a', title: '面经原题还原', why: '网上被多次报告的 Stripe 题：运费、运输路线、授权与欺诈规则、应收账款、订阅通知、花括号展开。',
+{ id: 'vo-a', title: '面经原题还原', why: '网上被多次报告的题：运费、运输路线、授权与欺诈规则、应收账款、订阅通知、花括号展开。',
   points: [
     ['多问递进', '第 2、3 问通常是在第 1 问上加一条规则。先写最直白的版本，再让它能容纳新规则（多一个参数、多一层循环）。'],
     ['排序与稳定性', '“按时间排序，同一时间保持输入顺序”：sorted 是稳定的，直接 sorted(rows, key=时间) 就行。'],
     ['先画例子', '例子里的数字就是你的测试。把例子抄成 check，边写边对。']],
   method: { name: '面经业务题', steps: ['用自己的话复述每一问，找出输入格式和输出格式', '把例子抄成测试', '先写能过第 1 问的最短代码', '一问一问往上加，每次都重跑所有测试', '收尾：空输入、重复、顺序'], template: 'def solve(data):\n    rows = parse(data)\n    result = []\n    for row in sorted(rows, key=...):\n        result.append(...)\n    return result' } },
-{ id: 'vo-b', title: '账务与支付', why: '账户余额、对账、退款、手续费、分期付款：Stripe 的核心业务。金额一律用整数分。',
+{ id: 'vo-b', title: '账务与支付', why: '账户余额、对账、退款、手续费、分期付款：支付公司的核心业务。金额一律用整数分。',
   points: [
     ['金额用整数', '永远用“分”的整数，不要用 float（19.99 * 100 会变成 1998.9999）。按比例算手续费用整数乘除：amount * 29 // 1000。'],
     ['事件流 + 状态', '账务题几乎都是“一串事件，按顺序改状态”：字典存每个账户/发票当前状态，循环里按事件类型更新。'],
@@ -85,13 +85,13 @@ globalThis.VO_META = [
     ['并查集 / 连通分量', '“共享任意属性就算相连，求一组”：用并查集或 DFS 把相连的圈成一组。'],
     ['二分查找历史值', '同一个 key 的值按时间追加，查“某时刻的值”用 bisect 在时间列表里二分。']],
   method: { name: '图与数据结构题', steps: ['名词认成结构：币种=节点，汇率=边，商户=节点，共享属性=边', '建图（邻接表）', '选遍历方式：要最短/最少 → BFS；任意路径/累计乘积 → DFS', '用 visited 防止绕圈', '写完用小例子手跑一遍'], template: 'from collections import defaultdict, deque\ngraph = defaultdict(list)\nfor a, b, w in edges:\n    graph[a].append((b, w))\n    graph[b].append((a, w))\n\nseen = {start}\nq = deque([start])\nwhile q:\n    cur = q.popleft()\n    for nxt, w in graph[cur]:\n        if nxt not in seen:\n            seen.add(nxt)\n            q.append(nxt)' } },
-{ id: 'vo-d', title: '校验、解析、工程化', why: 'Stripe 最爱的一类：CSV 校验、卡号打码、Webhook 签名、幂等、重试、规则表达式。强调边界和可读性。',
+{ id: 'vo-d', title: '校验、解析、工程化', why: '面经里最高频的一类：CSV 校验、卡号打码、Webhook 签名、幂等、重试、规则表达式。强调边界和可读性。',
   points: [
     ['校验 = 一条条规则 + 收集错误', '不要遇到第一个错误就停，常见要求是返回所有错误（带行号）。规则写成小函数，循环里依次调用。'],
     ['幂等（idempotency）', '同一个请求发两次，效果只算一次：用 key 存第一次的结果，第二次直接返回。'],
     ['重试 + 退避', '失败后等一会再试，每次等的时间翻倍（指数退避），再乘一个随机数避免大家同时重试。测试时把 sleep 和随机函数当参数传进去。']],
   method: { name: '校验与工程化题', steps: ['列出所有规则，一条规则一个小函数', '遍历数据，对每条数据跑所有规则，收集错误（带行号）', '把外部依赖（时间、随机数、sleep）当参数传入，方便测试', '写边界：空输入、缺字段、重复', '说出你的设计取舍（为什么这样处理错误）'], template: 'def validate(rows):\n    errors = []\n    for lineno, row in enumerate(rows, start=2):\n        for rule in RULES:\n            msg = rule(row)\n            if msg:\n                errors.append(f"line {lineno}: {msg}")\n    return errors' } },
-{ id: 'vo-e', title: 'Bug Squash 与 Integration', why: 'Stripe onsite 的两个特殊轮次。Bug Squash：在别人的代码里找 bug 并修好。Integration：读文档调 API，解析 JSON、分页、重试。',
+{ id: 'vo-e', title: 'Bug Squash 与 Integration', why: 'onsite 的两个特殊轮次。Bug Squash：在别人的代码里找 bug 并修好。Integration：读文档调 API，解析 JSON、分页、重试。',
   points: [
     ['Bug Squash 套路（边做边讲）', '1 先跑测试，看哪个挂了 → 2 读报错和失败信息，缩小范围 → 3 说出假设 → 4 加 print 或用小例子验证 → 5 修 → 6 加一个回归测试。不要上来就乱改。'],
     ['常见 bug 类型', 'off-by-one、读字典不检查 key、浮点误差、吞掉异常、没有幂等检查、可变默认参数、递归没有终止条件。'],

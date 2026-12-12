@@ -86,7 +86,7 @@ steps: [
 [X`    print("handle", rid)`, X`只会处理 r1 和 r2 各一次。`]],
 trap: X`先检查、再 add，顺序反了就永远被当成“处理过”。` },
 
-b11: { intro: X`把一行文字变成程序能用的数据，这是 Stripe 面经里出现最多的动作。`,
+b11: { intro: X`把一行文字变成程序能用的数据，这是 面经里出现最多的动作。`,
 steps: [
 [X`line = " tx1, al ,500\n"`, X`原始输入：前后有空格，末尾有换行 <code>\n</code>。`],
 [X`parts = [p.strip() for p in line.strip().split(",")]`, X`从里往外读：<code>line.strip()</code> 去掉两头空白；<code>.split(",")</code> 按逗号切成三段；再对每段 <code>p.strip()</code> 去掉两边空格。`],
